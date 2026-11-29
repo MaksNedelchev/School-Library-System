@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Прототип – Училищна библиотека</title>
+    <style>
+      :root {
+        --bg: #f4f6fa;
+        --panel: #fff;
+        --ink: #182230;
+        --muted: #687587;
+        --line: #e4e9f0;
+        --blue: #2864d7;
+        --blue2: #eaf1ff;
+        --green: #16835d;
+        --red: #c43d4d;
+        --orange: #ad6b10;
+        --shadow: 0 8px 30px rgba(28, 45, 75, 0.06);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          15px/1.45 system-ui,
+          -apple-system,
+          Segoe UI,
+          sans-serif;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 230px 1fr;
+        min-height: 100vh;
+      }
+      .sidebar {
+        background: #172338;
+        color: #fff;
+        padding: 24px 16px;
+      }
+      .brand {
+        font-size: 18px;
+        font-weight: 750;
+        margin: 0 0 6px;
+      }
+      .subbrand {
+        font-size: 12px;
+        color: #aebbd0;
+        margin-bottom: 30px;
+      }
+      .nav {
+        display: grid;
+        gap: 6px;
+      }
+      .nav button {
+        border: 0;
+        background: transparent;
+        color: #d2dbea;
+        text-align: left;
+        padding: 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .nav button.active,
+      .nav button:hover {
+        background: #2a3b56;
+        color: #fff;
+      }
+      .main {
+        padding: 30px 36px;
+        max-width: 1400px;
+        width: 100%;
+        margin: auto;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+        margin-bottom: 26px;
+      }
+      .top h1 {
+        margin: 0;
+        font-size: 25px;
+      }
+      .user {
+        font-size: 13px;
+        color: var(--muted);
+        background: #fff;
+        border: 1px solid var(--line);
+        padding: 9px 12px;
+        border-radius: 22px;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(140px, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+      .card,
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        padding: 18px;
+        box-shadow: var(--shadow);
+      }
+      .metric {
+        font-size: 27px;
+        font-weight: 750;
+        margin: 5px 0;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .section {
+        display: none;
+      }
+      .section.show {
+        display: block;
+      }
+      .panel h2 {
+        font-size: 17px;
+        margin: 0 0 15px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .btn {
+        border: 1px solid var(--line);
+        background: white;
+        padding: 9px 13px;
+        border-radius: 9px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .btn.primary {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: white;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .search {
+        border: 1px solid var(--line);
+        padding: 10px 12px;
+        border-radius: 9px;
+        min-width: 220px;
+        font: inherit;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 12px 10px;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+      }
+      th {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 20px;
+        font-size: 12px;
+        background: #e9f7f0;
+        color: var(--green);
+      }
+      .badge.warn {
+        background: #fff3df;
+        color: var(--orange);
+      }
+      .badge.danger {
+        background: #fdebed;
+        color: var(--red);
+      }
+      .book {
+        font-weight: 650;
+      }
+      .modal-bg {
+        position: fixed;
+        inset: 0;
+        background: #15223870;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .modal-bg.open {
+        display: flex;
+      }
+      .modal {
+        background: white;
+        border-radius: 16px;
+        padding: 22px;
+        width: min(480px, 100%);
+        box-shadow: 0 20px 60px #0002;
+      }
+      .modal h2 {
+        margin-top: 0;
+      }
+      .field {
+        display: grid;
+        gap: 6px;
+        margin: 14px 0;
+      }
+      .field label {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      select,
+      input {
+        font: inherit;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px;
+        background: white;
+        width: 100%;
+      }
+      .notice {
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--blue2);
+        margin: 12px 0;
+        font-size: 13px;
+      }
+      .empty {
+        padding: 24px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .quick {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .quick button {
+        padding: 16px;
+        text-align: left;
+      }
+      .toast {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: #172338;
+        color: white;
+        padding: 12px 18px;
+        border-radius: 10px;
+        display: none;
+        box-shadow: var(--shadow);
+      }
+      .toast.show {
+        display: block;
+      }
+      .intro {
+        margin-bottom: 18px;
+        color: var(--muted);
+      }
+      @media (max-width: 850px) {
+        .app {
+          grid-template-columns: 1fr;
+        }
+        .sidebar {
+          padding: 12px;
+        }
+        .subbrand {
+          margin-bottom: 12px;
+        }
+        .nav {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .main {
+          padding: 18px;
+        }
+        .cards {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (max-width: 550px) {
+        .cards,
+        .quick {
+          grid-template-columns: 1fr;
+        }
+        .main {
+          padding: 12px;
+        }
+        .top {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        table {
+          min-width: 650px;
+        }
+        .panel {
+          overflow: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">📚 Библиотека</div>
+        <div class="subbrand">Училищна система · Прототип</div>
+        <nav class="nav">
+          <button class="active" data-screen="dashboard">▦ Начално табло</button
+          ><button data-screen="catalog">▤ Каталог</button
+          ><button data-screen="students">♙ Ученици</button
+          ><button data-screen="loans">↔ Заемания</button>
+        </nav>
+      </aside>
+      <main class="main">
+        <div class="top">
+          <h1 id="pageTitle">Начално табло</h1>
+          <div class="user">👤 Библиотекар (демо)</div>
+        </div>
+        <section id="dashboard" class="section show">
+          <p class="intro">Обобщение на текущото състояние на библиотеката.</p>
+          <div class="cards">
+            <div class="card">
+              <div class="muted">Книги в каталога</div>
+              <div class="metric" id="bookCount">6</div>
+              <div class="muted">различни заглавия</div>
+            </div>
+            <div class="card">
+              <div class="muted">Налични копия</div>
+              <div class="metric" id="availableCount">8</div>
+              <div class="muted">за заемане</div>
+            </div>
+            <div class="card">
+              <div class="muted">Активни заемания</div>
+              <div class="metric" id="activeCount">3</div>
+              <div class="muted">в момента</div>
+            </div>
+            <div class="card">
+              <div class="muted">Просрочени</div>
+              <div class="metric" id="overdueCount">1</div>
+              <div class="muted">нуждаят се от внимание</div>
+            </div>
+          </div>
+          <div class="panel">
+            <h2>Бързи действия</h2>
+            <div class="quick">
+              <button class="btn" onclick="openBorrow()">
+                ＋ Ново заемане<br /><small class="muted"
+                  >Регистрирай книга за ученик</small
+                ></button
+              ><button class="btn" onclick="go('loans')">
+                ↩ Регистрирай връщане<br /><small class="muted"
+                  >Намери активно заемане</small
+                ></button
+              ><button class="btn" onclick="go('catalog')">
+                ⌕ Търси книга<br /><small class="muted"
+                  >Каталог и наличности</small
+                ></button
+              ><button class="btn" onclick="go('students')">
+                ♙ Списък ученици<br /><small class="muted"
+                  >Преглед на читатели</small
+                >
+              </button>
+            </div>
+          </div>
+        </section>
+        <section id="catalog" class="section">
+          <p class="intro">
+            Преглед, търсене и наличност на книгите. (Демо данни)
+          </p>
+          <div class="panel">
+            <div class="row">
+              <input
+                class="search"
+                id="bookSearch"
+                placeholder="Търси заглавие, автор или категория…"
+                oninput="renderBooks()"
+              /><button
+                class="btn primary"
+                onclick="
+                  toast(
+                    'Добавянето на книга е визуализирано като бъдеща функция.',
+                  )
+                "
+              >
+                ＋ Добави книга
+              </button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Заглавие</th>
+                  <th>Автор</th>
+                  <th>Категория</th>
+                  <th>Наличност</th>
+                  <th>Статус</th>
+                </tr>
+              </thead>
+              <tbody id="bookRows"></tbody>
+            </table>
+          </div>
+        </section>
+        <section id="students" class="section">
+          <p class="intro">
+            Демо списък с читатели, регистрирани в библиотеката.
+          </p>
+          <div class="panel">
+            <div class="row">
+              <input
+                class="search"
+                id="studentSearch"
+                placeholder="Търси ученик…"
+                oninput="renderStudents()"
+              /><button
+                class="btn primary"
+                onclick="
+                  toast(
+                    'Добавянето на ученик е визуализирано като бъдеща функция.',
+                  )
+                "
+              >
+                ＋ Добави ученик
+              </button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Ученически №</th>
+                  <th>Име</th>
+                  <th>Клас</th>
+                  <th>Активни заемания</th>
+                </tr>
+              </thead>
+              <tbody id="studentRows"></tbody>
+            </table>
+          </div>
+        </section>
+        <section id="loans" class="section">
+          <p class="intro">Активни заемания. Просрочените са маркирани.</p>
+          <div class="panel">
+            <div class="row">
+              <input
+                class="search"
+                id="loanSearch"
+                placeholder="Търси ученик или книга…"
+                oninput="renderLoans()"
+              />
+              <div class="actions">
+                <button class="btn primary" onclick="openBorrow()">
+                  ＋ Ново заемане
+                </button>
+              </div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>Ученик</th>
+                  <th>Книга</th>
+                  <th>Дата на заемане</th>
+                  <th>Срок</th>
+                  <th>Статус</th>
+                  <th>Действие</th>
+                </tr>
+              </thead>
+              <tbody id="loanRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div class="modal-bg" id="borrowModal">
+      <div class="modal">
+        <h2>Ново заемане</h2>
+        <p class="muted">
+          Избери ученик и книга. Прототипът проверява наличността и лимита от 3
+          активни заемания.
+        </p>
+        <div class="field">
+          <label>Ученик</label
+          ><select id="borrowStudent"></select>
+        </div>
+        <div class="field">
+          <label>Книга</label
+          ><select id="borrowBook"></select>
+        </div>
+        <div class="notice" id="borrowInfo">Срокът е 14 календарни дни.</div>
+        <div class="actions" style="justify-content: flex-end">
+          <button class="btn" onclick="closeBorrow()">Отказ</button
+          ><button class="btn primary" onclick="confirmBorrow()">
+            Потвърди заемане
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <script>
+      let books = [
+        {
+          id: 1,
+          title: "Под игото",
+          author: "Иван Вазов",
+          category: "Българска литература",
+          total: 3,
+          available: 2,
+        },
+        {
+          id: 2,
+          title: "1984",
+          author: "Джордж Оруел",
+          category: "Роман",
+          total: 2,
+          available: 0,
+        },
+        {
+          id: 3,
+          title: "Малкият принц",
+          author: "Антоан дьо Сент-Екзюпери",
+          category: "Приказка",
+          total: 2,
+          available: 1,
+        },
+        {
+          id: 4,
+          title: "Хари Потър и философският камък",
+          author: "Дж. К. Роулинг",
+          category: "Фентъзи",
+          total: 2,
+          available: 2,
+        },
+        {
+          id: 5,
+          title: "Бай Ганьо",
+          author: "Алеко Константинов",
+          category: "Българска литература",
+          total: 1,
+          available: 1,
+        },
+        {
+          id: 6,
+          title: "Шерлок Холмс",
+          author: "Артур Конан Дойл",
+          category: "Детективски",
+          total: 2,
+          available: 2,
+        },
+      ];
+      let students = [
+        { id: "1042", name: "Иван Петров", class: "12А" },
+        { id: "1088", name: "Мария Иванова", class: "11Б" },
+        { id: "1110", name: "Георги Димитров", class: "10А" },
+        { id: "1152", name: "Елена Стоянова", class: "12Б" },
+      ];
+      let loans = [
+        {
+          id: 1,
+          student: "1042",
+          book: 1,
+          borrowed: "2026-11-03",
+          due: "2026-11-17",
+          returned: null,
+        },
+        {
+          id: 2,
+          student: "1088",
+          book: 2,
+          borrowed: "2026-11-05",
+          due: "2026-11-19",
+          returned: null,
+        },
+        {
+          id: 3,
+          student: "1110",
+          book: 3,
+          borrowed: "2026-11-01",
+          due: "2026-11-15",
+          returned: null,
+        },
+      ];
+      function dateFmt(s) {
+        return new Date(s + "T12:00:00").toLocaleDateString("bg-BG");
+      }
+      function isOverdue(l) {
+        return !l.returned && new Date(l.due + "T23:59:59") < new Date();
+      }
+      function go(screen) {
+        document
+          .querySelectorAll(".section")
+          .forEach((s) => s.classList.remove("show"));
+        document.getElementById(screen).classList.add("show");
+        document
+          .querySelectorAll(".nav button")
+          .forEach((b) =>
+            b.classList.toggle("active", b.dataset.screen === screen),
+          );
+        document.getElementById("pageTitle").textContent = {
+          dashboard: "Начално табло",
+          catalog: "Каталог",
+          students: "Ученици",
+          loans: "Заемания",
+        }[screen];
+        if (screen === "catalog") renderBooks();
+        if (screen === "students") renderStudents();
+        if (screen === "loans") renderLoans();
+      }
+      document
+        .querySelectorAll(".nav button")
+        .forEach((b) => (b.onclick = () => go(b.dataset.screen)));
+      function renderBooks() {
+        let q = (
+          document.getElementById("bookSearch")?.value || ""
+        ).toLowerCase();
+        let filtered = books.filter((b) =>
+          (b.title + " " + b.author + " " + b.category)
+            .toLowerCase()
+            .includes(q),
+        );
+        document.getElementById("bookRows").innerHTML =
+          filtered
+            .map(
+              (b) =>
+                `<tr><td class="book">${b.title}</td><td>${b.author}</td><td>${b.category}</td><td>${b.available} / ${b.total}</td><td><span class="badge ${b.available === 0 ? "danger" : ""}">${b.available > 0 ? "Налична" : "Заета"}</span></td></tr>`,
+            )
+            .join("") ||
+          '<tr><td colspan="5" class="empty">Няма намерени книги.</td></tr>';
+      }
+      function renderStudents() {
+        let q = (
+          document.getElementById("studentSearch")?.value || ""
+        ).toLowerCase();
+        document.getElementById("studentRows").innerHTML =
+          students
+            .filter((s) =>
+              (s.name + " " + s.id + " " + s.class).toLowerCase().includes(q),
+            )
+            .map(
+              (s) =>
+                `<tr><td>${s.id}</td><td>${s.name}</td><td>${s.class}</td><td>${loans.filter((l) => l.student === s.id && !l.returned).length}</td></tr>`,
+            )
+            .join("") ||
+          '<tr><td colspan="4" class="empty">Няма намерени ученици.</td></tr>';
+      }
+      function renderLoans() {
+        let q = (
+          document.getElementById("loanSearch")?.value || ""
+        ).toLowerCase();
+        let active = loans
+          .filter((l) => !l.returned)
+          .filter((l) => {
+            let s = students.find((x) => x.id === l.student),
+              b = books.find((x) => x.id === l.book);
+            return (s.name + " " + b.title).toLowerCase().includes(q);
+          });
+        document.getElementById("loanRows").innerHTML =
+          active
+            .map((l) => {
+              let s = students.find((x) => x.id === l.student),
+                b = books.find((x) => x.id === l.book),
+                over = isOverdue(l);
+              return `<tr><td>${s.name}</td><td class="book">${b.title}</td><td>${dateFmt(l.borrowed)}</td><td>${dateFmt(l.due)}</td><td><span class="badge ${over ? "warn" : ""}">${over ? "Просрочена" : "Активна"}</span></td><td><button class="btn" onclick="returnLoan(${l.id})">Върни</button></td></tr>`;
+            })
+            .join("") ||
+          '<tr><td colspan="6" class="empty">Няма активни заемания.</td></tr>';
+      }
+      function refresh() {
+        document.getElementById("bookCount").textContent = books.length;
+        document.getElementById("availableCount").textContent = books.reduce(
+          (a, b) => a + b.available,
+          0,
+        );
+        document.getElementById("activeCount").textContent = loans.filter(
+          (l) => !l.returned,
+        ).length;
+        document.getElementById("overdueCount").textContent =
+          loans.filter(isOverdue).length;
+        renderBooks();
+        renderStudents();
+        renderLoans();
+      }
+      function openBorrow() {
+        let ss = document.getElementById("borrowStudent"),
+          bs = document.getElementById("borrowBook");
+        ss.innerHTML = students
+          .map((s) => `<option value="${s.id}">${s.name} (${s.class})</option>`)
+          .join("");
+        bs.innerHTML = books
+          .map(
+            (b) =>
+              `<option value="${b.id}" ${b.available === 0 ? "disabled" : ""}>${b.title} — ${b.available} налични</option>`,
+          )
+          .join("");
+        document.getElementById("borrowModal").classList.add("open");
+        updateBorrowInfo();
+      }
+      function closeBorrow() {
+        document.getElementById("borrowModal").classList.remove("open");
+      }
+      document.getElementById("borrowStudent").onchange = updateBorrowInfo;
+      document.getElementById("borrowBook").onchange = updateBorrowInfo;
+      function updateBorrowInfo() {
+        let sid = document.getElementById("borrowStudent").value,
+          bid = Number(document.getElementById("borrowBook").value),
+          book = books.find((b) => b.id === bid),
+          count = loans.filter((l) => l.student === sid && !l.returned).length;
+        let info = document.getElementById("borrowInfo");
+        info.textContent = `Активни заемания на ученика: ${count}/3. Срокът е 14 календарни дни.`;
+        let btn = document.querySelector("#borrowModal .btn.primary");
+        btn.disabled = !book || book.available < 1 || count >= 3;
+      }
+      function confirmBorrow() {
+        let sid = document.getElementById("borrowStudent").value,
+          bid = Number(document.getElementById("borrowBook").value),
+          book = books.find((b) => b.id === bid);
+        if (!book || book.available < 1) {
+          toast("Няма налични копия.");
+          return;
+        }
+        if (loans.filter((l) => l.student === sid && !l.returned).length >= 3) {
+          toast("Ученикът е достигнал лимита от 3 заемания.");
+          return;
+        }
+        let now = new Date(),
+          due = new Date(now);
+        due.setDate(due.getDate() + 14);
+        loans.push({
+          id: Math.max(0, ...loans.map((l) => l.id)) + 1,
+          student: sid,
+          book: bid,
+          borrowed: now.toISOString().slice(0, 10),
+          due: due.toISOString().slice(0, 10),
+          returned: null,
+        });
+        book.available--;
+        closeBorrow();
+        refresh();
+        go("loans");
+        toast("Заемането е регистрирано успешно.");
+      }
+      function returnLoan(id) {
+        let l = loans.find((x) => x.id === id && !x.returned);
+        if (!l) {
+          toast("Няма активно заемане за връщане.");
+          return;
+        }
+        l.returned = new Date().toISOString().slice(0, 10);
+        books.find((b) => b.id === l.book).available++;
+        refresh();
+        toast(
+          isOverdue(l)
+            ? "Върнато. Заемането е било просрочено."
+            : "Книгата е върната успешно.",
+        );
+      }
+      function toast(msg) {
+        let t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 2800);
+      }
+      refresh();
+    </script>
+  </body>
+</html>
