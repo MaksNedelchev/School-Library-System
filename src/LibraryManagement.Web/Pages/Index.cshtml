@@ -1,0 +1,96 @@
+﻿@page
+@model LibraryManagement.Web.Pages.IndexModel
+@{
+    ViewData["Title"] = "Начално табло";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Начално табло</div>
+        <h2>Добре дошли в библиотеката</h2>
+        <p>Актуална картина на фонда, читателите и заеманията.</p>
+    </div>
+</section>
+
+<div class="stat-grid">
+    <div class="stat-card accent">
+        <span class="stat-label">Заглавия</span>
+        <div class="stat-value">@Model.Stats.BookTitles</div>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Общо копия</span>
+        <div class="stat-value">@Model.Stats.TotalCopies</div>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Налични копия</span>
+        <div class="stat-value">@Model.Stats.AvailableCopies</div>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Читатели</span>
+        <div class="stat-value">@Model.Stats.Readers</div>
+    </div>
+    <div class="stat-card">
+        <span class="stat-label">Активни заемания</span>
+        <div class="stat-value">@Model.Stats.ActiveLoans</div>
+    </div>
+    <div class="stat-card @(Model.Stats.OverdueLoans > 0 ? "warning" : "")">
+        <span class="stat-label">Просрочени</span>
+        <div class="stat-value">@Model.Stats.OverdueLoans</div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <section class="panel">
+        <h3>Бързи действия</h3>
+        <p class="panel-subtitle">Основните раздели на системата.</p>
+
+        <div class="quick-grid">
+            <a class="quick-link" asp-page="/Books/Index">
+                <span class="quick-ico">
+                    <svg aria-hidden="true"><use href="#i-book"></use></svg>
+                </span>
+                <span>
+                    <strong>Каталог</strong>
+                    <small>Преглед и търсене</small>
+                </span>
+            </a>
+            <a class="quick-link" asp-page="/Readers/Index">
+                <span class="quick-ico">
+                    <svg aria-hidden="true"><use href="#i-users"></use></svg>
+                </span>
+                <span>
+                    <strong>Читатели</strong>
+                    <small>Ученици и учители</small>
+                </span>
+            </a>
+            <a class="quick-link" asp-page="/Loans/Index">
+                <span class="quick-ico">
+                    <svg aria-hidden="true"><use href="#i-loans"></use></svg>
+                </span>
+                <span>
+                    <strong>Заемания</strong>
+                    <small>Активни и просрочени</small>
+                </span>
+            </a>
+        </div>
+
+        <div class="note-box mt-4">
+            <strong>Спринт 4:</strong> това е архитектурният скелет на приложението.
+            Страниците четат реални данни от базата, но все още не създават и не редактират записи –
+            тези операции са в backlog-а за Спринт 5.
+        </div>
+    </section>
+
+    <section class="panel">
+        <h3>Какво предстои</h3>
+        <p class="panel-subtitle">Следващи стъпки от продуктовата карта.</p>
+
+        <ul class="checklist">
+            <li>Добавяне, редактиране и изтриване на книги</li>
+            <li>Регистриране на ученици и учители</li>
+            <li>Заемане и връщане с проверки по бизнес правилата</li>
+            <li>Автоматично изчисляване на просрочия</li>
+            <li>Валидация на формите и тестове на основните процеси</li>
+        </ul>
+    </section>
+</div>

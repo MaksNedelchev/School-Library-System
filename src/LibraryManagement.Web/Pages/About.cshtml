@@ -1,0 +1,77 @@
+@page
+@model LibraryManagement.Web.Pages.AboutModel
+@{
+    ViewData["Title"] = "За проекта";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Спринт 4</div>
+        <h2>Архитектура на приложението</h2>
+        <p>Как е организиран кодът и кой компонент за какво отговаря.</p>
+    </div>
+</section>
+
+<section class="panel mb-4">
+    <h3>Слоеве и отговорности</h3>
+    <p class="panel-subtitle">Всяка зависимост сочи навътре – към Domain. UI не познава базата данни.</p>
+
+    <div class="layer-grid">
+        <div class="layer-card">
+            <span class="layer-step">01 · Domain</span>
+            <h4>Модел и правила</h4>
+            <p>Book, BookCopy, Reader, Loan и LoanPolicy. Съдържа бизнес правилата и не зависи от други проекти.</p>
+        </div>
+        <div class="layer-card">
+            <span class="layer-step">02 · Application</span>
+            <h4>Бизнес логика</h4>
+            <p>LibraryService координира заявките, а интерфейсите на repository-тата пазят достъпа до данни абстрахиран.</p>
+        </div>
+        <div class="layer-card">
+            <span class="layer-step">03 · Infrastructure</span>
+            <h4>Данни</h4>
+            <p>EF Core, LibraryDbContext, конфигурациите на таблиците, repository реализациите и миграциите.</p>
+        </div>
+        <div class="layer-card">
+            <span class="layer-step">04 · Web</span>
+            <h4>Потребителски интерфейс</h4>
+            <p>Razor Pages: табло, каталог, читатели и заемания. Извиква само ILibraryService.</p>
+        </div>
+        <div class="layer-card">
+            <span class="layer-step">05 · Tests</span>
+            <h4>Проверки</h4>
+            <p>xUnit тестове за правилата на домейна – срокове, просрочия и невалидни операции.</p>
+        </div>
+    </div>
+</section>
+
+<section class="panel mb-4">
+    <h3>Класове и връзки</h3>
+    <p class="panel-subtitle">Моделът разделя заглавието от физическите копия, за да е проследимо всяко заемане.</p>
+
+    <ul class="relation-list">
+        <li><code>Book</code> 1 → N <code>BookCopy</code> – едно заглавие има едно или повече физически копия.</li>
+        <li><code>Reader</code> 1 → N <code>Loan</code> – читателят има история от заемания.</li>
+        <li><code>BookCopy</code> 1 → N <code>Loan</code> – всяко копие пази своята история.</li>
+        <li><code>Loan</code> N → 1 <code>BookCopy</code> и N → 1 <code>Reader</code> – всяко заемане свързва точно едно копие и един читател.</li>
+        <li><code>LibraryService</code> → repository интерфейси → <code>LibraryDbContext</code> → SQLite.</li>
+    </ul>
+</section>
+
+<section class="panel mb-4">
+    <h3>Път на една заявка</h3>
+    <p class="panel-subtitle">Пример с отваряне на каталога.</p>
+
+    <ol class="mb-0">
+        <li class="mb-2">Razor Page <code>Books/Index</code> получава GET заявката.</li>
+        <li class="mb-2">PageModel-ът извиква <code>ILibraryService.SearchBooksAsync</code>.</li>
+        <li class="mb-2"><code>LibraryService</code> извлича книгите през <code>IBookRepository</code> и прилага филтрирането.</li>
+        <li class="mb-2"><code>BookRepository</code> изпълнява EF Core заявка през <code>LibraryDbContext</code>.</li>
+        <li>Резултатът се връща като <code>BookListItem</code> и се визуализира – без EF Core типове в UI.</li>
+    </ol>
+</section>
+
+<div class="note-box">
+    <strong>Пълна документация:</strong> диаграмите, таблицата с отговорности и решенията са описани в
+    <code>docs/04_architecture.md</code>, а backlog-ът – в <code>docs/backlog.md</code>.
+</div>

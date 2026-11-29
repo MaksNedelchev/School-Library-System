@@ -1,0 +1,76 @@
+@page
+@model LibraryManagement.Web.Pages.Readers.IndexModel
+@{
+    ViewData["Title"] = "Читатели";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Регистър</div>
+        <h2>Читатели</h2>
+        <p>Ученици и учители, регистрирани в библиотеката.</p>
+    </div>
+</section>
+
+@if (Model.Readers.Count == 0)
+{
+    <div class="table-card">
+        <div class="empty-state">
+            <div class="empty-icon">
+                <svg aria-hidden="true"><use href="#i-users"></use></svg>
+            </div>
+            <h3>Няма регистрирани читатели</h3>
+            <p>Регистърът е празен. Добавянето на ученици и учители предстои в Спринт 5.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Училищен №</th>
+                        <th scope="col">Име</th>
+                        <th scope="col">Клас</th>
+                        <th scope="col">Вид</th>
+                        <th scope="col">Активни заемания</th>
+                        <th scope="col">Статус</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var reader in Model.Readers)
+                    {
+                        <tr>
+                            <td>@reader.SchoolNumber</td>
+                            <td class="cell-title">@reader.FullName</td>
+                            <td>@(string.IsNullOrWhiteSpace(reader.ClassName) ? "—" : reader.ClassName)</td>
+                            <td>
+                                @if (reader.Type == ReaderType.Student)
+                                {
+                                    <span class="badge-soft info">Ученик</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-soft neutral">Учител</span>
+                                }
+                            </td>
+                            <td>@reader.ActiveLoanCount / 3</td>
+                            <td>
+                                @if (reader.IsActive)
+                                {
+                                    <span class="badge-soft success">Активен</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-soft neutral">Неактивен</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

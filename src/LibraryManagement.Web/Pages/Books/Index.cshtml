@@ -1,0 +1,90 @@
+@page
+@model LibraryManagement.Web.Pages.Books.IndexModel
+@{
+    ViewData["Title"] = "Каталог";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Библиотечен фонд</div>
+        <h2>Каталог</h2>
+        <p>Преглед на заглавията и наличните копия.</p>
+    </div>
+</section>
+
+<form method="get" class="search-bar" role="search">
+    <input class="form-control"
+           type="search"
+           name="search"
+           value="@Model.Search"
+           placeholder="Търсене по заглавие, автор или категория"
+           aria-label="Търсене в каталога" />
+    <button type="submit" class="btn btn-brand px-4">Търси</button>
+    @if (Model.HasSearch)
+    {
+        <a asp-page="/Books/Index" class="btn btn-outline-brand">Изчисти</a>
+    }
+</form>
+
+@if (Model.Books.Count == 0)
+{
+    <div class="table-card">
+        <div class="empty-state">
+            <div class="empty-icon">
+                <svg aria-hidden="true"><use href="#i-book"></use></svg>
+            </div>
+            @if (Model.HasSearch)
+            {
+                <h3>Няма намерени книги</h3>
+                <p>Не открихме заглавие, автор или категория, които да съвпадат с „@Model.Search“.</p>
+            }
+            else
+            {
+                <h3>Каталогът е празен</h3>
+                <p>Все още няма добавени книги. Управлението на каталога предстои в Спринт 5.</p>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="table-card">
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Заглавие</th>
+                        <th scope="col">Категория</th>
+                        <th scope="col">ISBN</th>
+                        <th scope="col">Копия</th>
+                        <th scope="col">Наличност</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var book in Model.Books)
+                    {
+                        <tr>
+                            <td>
+                                <div class="cell-title">@book.Title</div>
+                                <div class="cell-sub">@book.Author</div>
+                            </td>
+                            <td>@(string.IsNullOrWhiteSpace(book.Category) ? "—" : book.Category)</td>
+                            <td>@(string.IsNullOrWhiteSpace(book.Isbn) ? "—" : book.Isbn)</td>
+                            <td>@book.TotalCopies</td>
+                            <td>
+                                @if (book.AvailableCopies > 0)
+                                {
+                                    <span class="badge-soft success">@book.AvailableCopies налични</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-soft danger">Няма налични</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
