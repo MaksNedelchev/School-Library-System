@@ -157,7 +157,7 @@ Web ──▶ Application ──▶ Domain
 
 ## Екипна работа
 
-- Основният клон е `master` и винаги трябва да се компилира и стартира.
+- Основният клон е `main` и винаги трябва да се компилира и стартира.
 - Работата се извършва в кратки feature клонове: `feature/sprint-5-books-readers`.
 - Commit съобщенията следват [Conventional Commits](https://www.conventionalcommits.org/):
   `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
