@@ -4,9 +4,10 @@
 Приложението е изградено с **ASP.NET Core Razor Pages** и **EF Core + SQLite**, разделено на слоеве
 с ясни отговорности и зависимости, насочени навътре към домейна.
 
-> **Текущ статус:** Спринт 4 – архитектура и организация на проекта (завършен).
-> Приложението се стартира, страниците четат реални данни от базата, а CRUD операциите,
-> заемането и връщането са в backlog-а за Спринт 5.
+> **Текущ статус:** Спринт 5 – книги, екземпляри и читатели (завършен).
+> Можете да добавяте, преглеждате и редактирате книги, физически копия и читатели.
+> Данните се валидират, уникалните номера се проверяват, а заемането и връщането
+> са в backlog-а за Спринт 6.
 
 ---
 
@@ -61,19 +62,23 @@ SchoolProject/
 │   │   ├── Enums/                         # BookCopyStatus, LoanStatus, ReaderType
 │   │   └── Policies/                      # LoanPolicy (14 дни, максимум 3 заемания)
 │   ├── LibraryManagement.Application/     # Бизнес логика и абстракции
-│   │   ├── Abstractions/                  # ILibraryService, repository интерфейси
-│   │   ├── Models/                        # DTO за UI слоя
-│   │   └── Services/                      # LibraryService
+│   │   ├── Abstractions/                  # ILibraryService, repository интерфейси, IUnitOfWork
+│   │   ├── Models/                        # DTO за UI слоя, входни модели и резултати
+│   │   ├── Services/                      # LibraryService
+│   │   └── Validation/                    # Валидатори за входните данни
 │   ├── LibraryManagement.Infrastructure/  # Данни
 │   │   ├── Persistence/                   # DbContext, конфигурации, repository-та
 │   │   └── Persistence/Migrations/        # EF Core миграции
 │   └── LibraryManagement.Web/             # Razor Pages UI
+│       ├── Infrastructure/                # Помощни разширения за ModelState
+│       ├── Models/                        # Form модели за страниците
 │       ├── Pages/                         # Табло, каталог, читатели, заемания
 │       └── wwwroot/                       # CSS, JS, Bootstrap
 ├── tests/
-│   └── LibraryManagement.Tests/           # xUnit тестове за домейна
+│   └── LibraryManagement.Tests/           # xUnit: домейн, Application и SQLite интеграция
 ├── docs/
 │   ├── 04_architecture.md                 # Архитектурна схема и решения
+│   ├── 05_books_and_readers.md            # Спринт 5 – книги, копия и читатели
 │   ├── backlog.md                         # Продуктов и спринт backlog
 │   ├── sprints/                           # Документи от Спринт 1–3
 │   └── prototype/                         # HTML прототип от Спринт 3
@@ -93,7 +98,7 @@ SchoolProject/
 | **Application** | `LibraryManagement.Application` | `LibraryService` координира заявките; интерфейсите пазят бизнес логиката независима от EF Core. |
 | **Infrastructure** | `LibraryManagement.Infrastructure` | EF Core `DbContext`, конфигурации на таблиците, repository реализации, миграции. |
 | **Web** | `LibraryManagement.Web` | Razor Pages и PageModels. Извиква само `ILibraryService`; не познава базата. |
-| **Tests** | `LibraryManagement.Tests` | xUnit тестове за правилата на домейна. |
+| **Tests** | `LibraryManagement.Tests` | xUnit тестове за домейна, валидацията, услугата и интеграция с SQLite. |
 
 Правило за зависимости:
 
@@ -121,7 +126,8 @@ Web ──▶ Application ──▶ Domain
 | [docs/02_requirements_and_backlog.md](docs/sprints/02_requirements_and_backlog.md) | MVP обхват, функционални/нефункционални изисквания, бизнес правила (Спринт 2) |
 | [docs/03_user_scenarios_prototype.md](docs/sprints/03_user_scenarios_prototype.md) | User stories, use cases и прототип (Спринт 3) |
 | [docs/04_architecture.md](docs/04_architecture.md) | Архитектура, класове, връзки, база данни, решения (Спринт 4) |
-| [docs/backlog.md](docs/backlog.md) | Продуктов backlog, Спринт 4 board и план за Спринт 5 |
+| [docs/05_books_and_readers.md](docs/05_books_and_readers.md) | Книги, копия и читатели – операции, валидация и тестове (Спринт 5) |
+| [docs/backlog.md](docs/backlog.md) | Продуктов backlog, Спринт 5 board и план за Спринт 6 |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Git workflow, конвенции за commits, code review и Definition of Done |
 
 ---
@@ -144,15 +150,15 @@ Web ──▶ Application ──▶ Domain
 | 2 | Обхват, изисквания и backlog | ✅ Завършен |
 | 3 | Потребителски сценарии и прототип | ✅ Завършен |
 | 4 | Архитектура и организация на проекта | ✅ Завършен |
-| 5 | Каталог, читатели, заемане и връщане | ⏳ Предстои |
-| 6 | Просрочия, валидация, тестове и финално оформление | ⏳ Предстои |
+| 5 | Книги, екземпляри и читатели | ✅ Завършен |
+| 6 | Заемане, връщане, просрочия и финално оформление | ⏳ Предстои |
 
 ---
 
 ## Екипна работа
 
-- Основният клон е `main` и винаги трябва да се компилира и стартира.
-- Работата се извършва в кратки feature клонове: `feature/sprint-5-book-crud`.
+- Основният клон е `master` и винаги трябва да се компилира и стартира.
+- Работата се извършва в кратки feature клонове: `feature/sprint-5-books-readers`.
 - Commit съобщенията следват [Conventional Commits](https://www.conventionalcommits.org/):
   `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`.
 - Всяка промяна минава през pull request и поне едно ревю.
@@ -160,9 +166,10 @@ Web ──▶ Application ──▶ Domain
 
 ---
 
-## Известни ограничения (Спринт 4)
+## Известни ограничения (Спринт 5)
 
-- Страниците са **само за четене** – няма форми за добавяне/редактиране.
-- Заемането и връщането все още не са реализирани в `LibraryService`.
+- Няма изтриване на книги и читатели – изисква правила за активни заемания (BR-20).
+- Заемането и връщането все още не са реализирани в `LibraryService` – Спринт 6.
+- Статус „Заето“ не се задава ръчно; той ще се управлява само от процеса по заемане.
 - Търсенето филтрира в паметта, за да работи коректно с кирилица; за MVP обем това е достатъчно.
 - Няма автентикация и роли – те са в разширенията (EXT-01/EXT-02).
