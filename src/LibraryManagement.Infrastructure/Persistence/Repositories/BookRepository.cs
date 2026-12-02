@@ -19,6 +19,51 @@ internal sealed class BookRepository : IBookRepository
             .OrderBy(book => book.Title)
             .ToListAsync(cancellationToken);
 
+    public Task<Book?> GetByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default) =>
+        _db.Books
+            .Include(book => book.Copies)
+            .FirstOrDefaultAsync(book => book.Id == id, cancellationToken);
+
+    public Task<BookCopy?> GetCopyByIdAsync(
+        int copyId,
+        CancellationToken cancellationToken = default) =>
+        _db.BookCopies
+            .Include(copy => copy.Book)
+            .FirstOrDefaultAsync(copy => copy.Id == copyId, cancellationToken);
+
+    public Task<bool> IsbnExistsAsync(
+        string isbn,
+        int? excludeBookId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = isbn.Trim().ToUpperInvariant();
+
+        return _db.Books.AnyAsync(
+            book => book.Isbn != null &&
+                    book.Isbn.ToUpper() == normalized &&
+                    (!excludeBookId.HasValue || book.Id != excludeBookId.Value),
+            cancellationToken);
+    }
+
+    public Task<bool> InventoryNumberExistsAsync(
+        string inventoryNumber,
+        int? excludeCopyId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = inventoryNumber.Trim().ToUpperInvariant();
+
+        return _db.BookCopies.AnyAsync(
+            copy => copy.InventoryNumber.ToUpper() == normalized &&
+                    (!excludeCopyId.HasValue || copy.Id != excludeCopyId.Value),
+            cancellationToken);
+    }
+
+    public void Add(Book book) => _db.Books.Add(book);
+
+    public void AddCopy(BookCopy copy) => _db.BookCopies.Add(copy);
+
     public Task<int> CountTitlesAsync(CancellationToken cancellationToken = default) =>
         _db.Books.CountAsync(cancellationToken);
 

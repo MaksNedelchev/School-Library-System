@@ -49,4 +49,33 @@ public class BookCopy
 
         Status = BookCopyStatus.Available;
     }
+
+    /// <summary>
+    /// Ръчна промяна на статуса (например при изгубване или изтегляне от фонда).
+    /// Статус „Заето“ се задава само чрез регистриране на заемане.
+    /// </summary>
+    public void ChangeStatus(BookCopyStatus newStatus)
+    {
+        if (!Enum.IsDefined(newStatus))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(newStatus),
+                newStatus,
+                "Неизвестен статус на копие.");
+        }
+
+        if (Status == BookCopyStatus.OnLoan)
+        {
+            throw new InvalidOperationException(
+                "Статусът на заето копие не може да се променя, докато не бъде върнато.");
+        }
+
+        if (newStatus == BookCopyStatus.OnLoan)
+        {
+            throw new InvalidOperationException(
+                "Статус „Заето“ се задава само чрез регистриране на заемане.");
+        }
+
+        Status = newStatus;
+    }
 }

@@ -32,6 +32,10 @@ internal sealed class BookConfiguration : IEntityTypeConfiguration<Book>
         builder.HasIndex(book => book.Title);
         builder.HasIndex(book => book.Author);
 
+        // ISBN е незадължителен, но когато е въведен, идентифицира заглавието
+        // еднозначно. SQLite позволява много NULL стойности в уникален индекс.
+        builder.HasIndex(book => book.Isbn).IsUnique();
+
         builder.Ignore(book => book.TotalCopies);
         builder.Ignore(book => book.AvailableCopies);
     }

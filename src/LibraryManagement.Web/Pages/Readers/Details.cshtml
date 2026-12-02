@@ -1,0 +1,106 @@
+@page "{id:int}"
+@model LibraryManagement.Web.Pages.Readers.DetailsModel
+@{
+    var reader = Model.Reader!;
+    ViewData["Title"] = "Детайли за читател";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Регистър</div>
+        <h2>@reader.FullName</h2>
+        <p>Училищен № @reader.SchoolNumber</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-brand" asp-page="/Readers/Edit" asp-route-id="@reader.Id">Редакция</a>
+        <a class="btn btn-outline-brand" asp-page="/Readers/Index">Читатели</a>
+    </div>
+</section>
+
+<section class="panel mb-4">
+    <h3>Данни за читателя</h3>
+    <p class="panel-subtitle">Идентификация, контакт и текущ статус.</p>
+
+    <dl class="detail-grid">
+        <div>
+            <dt>Училищен номер</dt>
+            <dd>@reader.SchoolNumber</dd>
+        </div>
+        <div>
+            <dt>Вид</dt>
+            <dd>@(reader.Type == ReaderType.Student ? "Ученик" : "Учител")</dd>
+        </div>
+        <div>
+            <dt>Клас</dt>
+            <dd>@(string.IsNullOrWhiteSpace(reader.ClassName) ? "—" : reader.ClassName)</dd>
+        </div>
+        <div>
+            <dt>Имейл</dt>
+            <dd>@(string.IsNullOrWhiteSpace(reader.Email) ? "—" : reader.Email)</dd>
+        </div>
+        <div>
+            <dt>Регистриран на</dt>
+            <dd>@reader.RegisteredAtUtc.ToLocalTime().ToString("dd.MM.yyyy")</dd>
+        </div>
+        <div>
+            <dt>Статус</dt>
+            <dd>
+                @if (reader.IsActive)
+                {
+                    <span class="badge-soft success">Активен</span>
+                }
+                else
+                {
+                    <span class="badge-soft neutral">Неактивен</span>
+                }
+            </dd>
+        </div>
+    </dl>
+</section>
+
+<section class="panel">
+    <h3>Активни заемания</h3>
+    <p class="panel-subtitle">Книги, които читателят трябва да върне.</p>
+
+    @if (reader.ActiveLoans.Count == 0)
+    {
+        <p class="empty-inline">Няма активни заемания.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th scope="col">Книга</th>
+                        <th scope="col">Инв. №</th>
+                        <th scope="col">Заета на</th>
+                        <th scope="col">Срок</th>
+                        <th scope="col">Статус</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var loan in reader.ActiveLoans)
+                    {
+                        <tr>
+                            <td class="cell-title">@loan.BookTitle</td>
+                            <td>@loan.InventoryNumber</td>
+                            <td>@loan.LoanDateUtc.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                            <td>@loan.DueDateUtc.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                            <td>
+                                @if (loan.IsOverdue)
+                                {
+                                    <span class="badge-soft danger">Просрочено · @loan.DaysOverdue д.</span>
+                                }
+                                else
+                                {
+                                    <span class="badge-soft success">В срок</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

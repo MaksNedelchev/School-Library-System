@@ -83,8 +83,8 @@
             </nav>
 
             <div class="sidebar-footer">
-                <span class="sprint-badge">Спринт 4</span>
-                <span>Архитектура и организация на проекта</span>
+                <span class="sprint-badge">Спринт 5</span>
+                <span>Книги, екземпляри и читатели</span>
             </div>
         </aside>
 
@@ -95,6 +95,14 @@
             </header>
 
             <main class="app-content" role="main">
+                @if (TempData["Success"] is string successMessage)
+                {
+                    <div class="alert alert-success app-alert" role="status">@successMessage</div>
+                }
+                @if (TempData["Error"] is string errorMessage)
+                {
+                    <div class="alert alert-danger app-alert" role="alert">@errorMessage</div>
+                }
                 @RenderBody()
             </main>
 

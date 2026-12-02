@@ -55,6 +55,9 @@ namespace LibraryManagement.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Author");
 
+                    b.HasIndex("Isbn")
+                        .IsUnique();
+
                     b.HasIndex("Title");
 
                     b.ToTable("Books", (string)null);

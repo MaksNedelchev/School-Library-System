@@ -43,4 +43,19 @@ public class Reader
     /// <summary>Проверява дали читателят може да заеме още една книга (BR-03).</summary>
     public bool CanBorrowMore() =>
         ActiveLoanCount < LoanPolicy.MaxActiveLoansPerReader;
+
+    /// <summary>
+    /// Активира или деактивира читател. Читател с активни заемания
+    /// не може да бъде деактивиран, докато не върне книгите си.
+    /// </summary>
+    public void ChangeActiveStatus(bool isActive)
+    {
+        if (!isActive && ActiveLoanCount > 0)
+        {
+            throw new InvalidOperationException(
+                "Читател с активни заемания не може да бъде деактивиран.");
+        }
+
+        IsActive = isActive;
+    }
 }

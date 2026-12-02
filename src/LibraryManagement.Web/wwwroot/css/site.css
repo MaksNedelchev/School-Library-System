@@ -626,6 +626,152 @@ a:hover {
   color: #5a4614;
 }
 
+/* ---------- Actions, details and forms ---------- */
+
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.row-actions .btn {
+  white-space: nowrap;
+}
+
+.form-card {
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.form-card .form-label {
+  color: #3f4d47;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.form-card .form-control,
+.form-card .form-select {
+  border-color: #d7e0da;
+}
+
+.form-card .form-control:focus,
+.form-card .form-select:focus {
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 0.2rem rgba(47, 125, 100, 0.15);
+}
+
+.form-hint {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.field-validation-error {
+  display: block;
+  margin-top: 4px;
+  color: #a33a1f;
+  font-size: 0.8rem;
+}
+
+.validation-summary-valid {
+  display: none;
+}
+
+.validation-summary-errors ul {
+  margin-bottom: 0;
+}
+
+.app-alert {
+  margin-bottom: 20px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 18px;
+  margin: 0;
+}
+
+.detail-grid dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.detail-grid dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.detail-description {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: #3f4d47;
+}
+
+.empty-inline {
+  margin: 0;
+  padding: 14px 0;
+  color: var(--muted);
+}
+
+.panel .table {
+  margin-bottom: 0;
+}
+
+.panel .table thead th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #f7f9f7;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.panel .table tbody td {
+  padding: 12px;
+  border-color: #eef2ee;
+  vertical-align: middle;
+}
+
+.panel .table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.add-copy-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.add-copy-field {
+  flex: 1 1 280px;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 991.98px) {

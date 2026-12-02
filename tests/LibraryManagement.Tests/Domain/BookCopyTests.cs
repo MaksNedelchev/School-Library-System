@@ -52,4 +52,34 @@ public class BookCopyTests
 
         Assert.Throws<InvalidOperationException>(() => copy.MarkAsReturned());
     }
+
+    [Fact]
+    public void ChangeStatus_ToLost_UpdatesStatus()
+    {
+        var copy = new BookCopy();
+
+        copy.ChangeStatus(BookCopyStatus.Lost);
+
+        Assert.Equal(BookCopyStatus.Lost, copy.Status);
+        Assert.False(copy.IsAvailable);
+    }
+
+    [Fact]
+    public void ChangeStatus_ToOnLoan_Throws()
+    {
+        var copy = new BookCopy();
+
+        Assert.Throws<InvalidOperationException>(
+            () => copy.ChangeStatus(BookCopyStatus.OnLoan));
+    }
+
+    [Fact]
+    public void ChangeStatus_WhenOnLoan_Throws()
+    {
+        var copy = new BookCopy();
+        copy.MarkAsLoaned();
+
+        Assert.Throws<InvalidOperationException>(
+            () => copy.ChangeStatus(BookCopyStatus.Lost));
+    }
 }

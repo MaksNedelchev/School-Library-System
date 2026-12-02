@@ -10,6 +10,9 @@
         <h2>Читатели</h2>
         <p>Ученици и учители, регистрирани в библиотеката.</p>
     </div>
+    <div class="page-actions">
+        <a class="btn btn-brand" asp-page="/Readers/Create">+ Добави читател</a>
+    </div>
 </section>
 
 @if (Model.Readers.Count == 0)
@@ -20,7 +23,8 @@
                 <svg aria-hidden="true"><use href="#i-users"></use></svg>
             </div>
             <h3>Няма регистрирани читатели</h3>
-            <p>Регистърът е празен. Добавянето на ученици и учители предстои в Спринт 5.</p>
+            <p>Добавете първия ученик или учител, за да започнете регистъра.</p>
+            <a class="btn btn-brand mt-3" asp-page="/Readers/Create">+ Добави читател</a>
         </div>
     </div>
 }
@@ -37,6 +41,7 @@ else
                         <th scope="col">Вид</th>
                         <th scope="col">Активни заемания</th>
                         <th scope="col">Статус</th>
+                        <th scope="col" class="text-end">Действия</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -44,7 +49,11 @@ else
                     {
                         <tr>
                             <td>@reader.SchoolNumber</td>
-                            <td class="cell-title">@reader.FullName</td>
+                            <td>
+                                <a class="cell-title d-block text-decoration-none"
+                                   asp-page="/Readers/Details"
+                                   asp-route-id="@reader.Id">@reader.FullName</a>
+                            </td>
                             <td>@(string.IsNullOrWhiteSpace(reader.ClassName) ? "—" : reader.ClassName)</td>
                             <td>
                                 @if (reader.Type == ReaderType.Student)
@@ -66,6 +75,16 @@ else
                                 {
                                     <span class="badge-soft neutral">Неактивен</span>
                                 }
+                            </td>
+                            <td class="text-end">
+                                <div class="row-actions">
+                                    <a class="btn btn-sm btn-outline-brand"
+                                       asp-page="/Readers/Details"
+                                       asp-route-id="@reader.Id">Детайли</a>
+                                    <a class="btn btn-sm btn-outline-brand"
+                                       asp-page="/Readers/Edit"
+                                       asp-route-id="@reader.Id">Редакция</a>
+                                </div>
                             </td>
                         </tr>
                     }

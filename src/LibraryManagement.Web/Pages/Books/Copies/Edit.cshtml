@@ -1,0 +1,59 @@
+@page "{id:int}"
+@model LibraryManagement.Web.Pages.Books.Copies.EditModel
+@{
+    var copy = Model.Copy!;
+    ViewData["Title"] = "Редакция на копие";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Копие</div>
+        <h2>Редакция на копие</h2>
+        <p>@copy.BookTitle · @copy.InventoryNumber</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-brand" asp-page="/Books/Details" asp-route-id="@copy.BookId">Назад към книгата</a>
+    </div>
+</section>
+
+@if (!copy.CanEdit)
+{
+    <div class="note-box mb-4">
+        <strong>Копието е заето.</strong>
+        Статусът и инвентарният номер не могат да се променят, докато книгата не бъде върната.
+    </div>
+}
+else
+{
+    <div class="form-card">
+        <form method="post" class="row g-3">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors alert alert-danger" role="alert"></div>
+
+            <div class="col-md-6">
+                <label asp-for="Input.InventoryNumber" class="form-label"></label>
+                <input asp-for="Input.InventoryNumber" class="form-control" autocomplete="off" />
+                <span asp-validation-for="Input.InventoryNumber" class="field-validation-error"></span>
+            </div>
+
+            <div class="col-md-6">
+                <label asp-for="Input.Status" class="form-label"></label>
+                <select asp-for="Input.Status" class="form-select">
+                    <option value="@BookCopyStatus.Available">Налично</option>
+                    <option value="@BookCopyStatus.Lost">Изгубено</option>
+                    <option value="@BookCopyStatus.Withdrawn">Изтеглено от фонда</option>
+                </select>
+                <span asp-validation-for="Input.Status" class="field-validation-error"></span>
+                <div class="form-hint">Статус „Заето“ се задава автоматично при заемане.</div>
+            </div>
+
+            <div class="col-12 form-actions">
+                <button type="submit" class="btn btn-brand px-4">Запази промените</button>
+                <a class="btn btn-outline-brand" asp-page="/Books/Details" asp-route-id="@copy.BookId">Отказ</a>
+            </div>
+        </form>
+    </div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

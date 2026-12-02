@@ -1,0 +1,80 @@
+@page "{id:int}"
+@model LibraryManagement.Web.Pages.Readers.EditModel
+@{
+    ViewData["Title"] = "Редакция на читател";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Регистър</div>
+        <h2>Редакция на читател</h2>
+        <p>@Model.Reader!.FullName · № @Model.Reader.SchoolNumber</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-brand" asp-page="/Readers/Details" asp-route-id="@Model.Reader.Id">Детайли</a>
+        <a class="btn btn-outline-brand" asp-page="/Readers/Index">Читатели</a>
+    </div>
+</section>
+
+<div class="form-card">
+    <form method="post" class="row g-3">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors alert alert-danger" role="alert"></div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.SchoolNumber" class="form-label"></label>
+            <input asp-for="Input.SchoolNumber" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.SchoolNumber" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.FirstName" class="form-label"></label>
+            <input asp-for="Input.FirstName" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.FirstName" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.LastName" class="form-label"></label>
+            <input asp-for="Input.LastName" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.LastName" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.ClassName" class="form-label"></label>
+            <input asp-for="Input.ClassName" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.ClassName" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.Type" class="form-label"></label>
+            <select asp-for="Input.Type" class="form-select">
+                <option value="@ReaderType.Student">Ученик</option>
+                <option value="@ReaderType.Teacher">Учител</option>
+            </select>
+            <span asp-validation-for="Input.Type" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.Email" class="form-label"></label>
+            <input asp-for="Input.Email" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.Email" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-12">
+            <div class="form-check">
+                <input asp-for="Input.IsActive" class="form-check-input" />
+                <label asp-for="Input.IsActive" class="form-check-label"></label>
+            </div>
+            <span asp-validation-for="Input.IsActive" class="field-validation-error"></span>
+            <div class="form-hint">Читател с активни заемания не може да бъде деактивиран.</div>
+        </div>
+
+        <div class="col-12 form-actions">
+            <button type="submit" class="btn btn-brand px-4">Запази промените</button>
+            <a class="btn btn-outline-brand" asp-page="/Readers/Details" asp-route-id="@Model.Reader.Id">Отказ</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

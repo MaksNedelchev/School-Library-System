@@ -1,0 +1,68 @@
+@page "{id:int}"
+@model LibraryManagement.Web.Pages.Books.EditModel
+@{
+    ViewData["Title"] = "Редакция на книга";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Каталог</div>
+        <h2>Редакция на книга</h2>
+        <p>@Model.Book!.Title · @Model.Book.Author</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-brand" asp-page="/Books/Details" asp-route-id="@Model.Book.Id">Детайли</a>
+        <a class="btn btn-outline-brand" asp-page="/Books/Index">Каталог</a>
+    </div>
+</section>
+
+<div class="form-card">
+    <form method="post" class="row g-3">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors alert alert-danger" role="alert"></div>
+
+        <div class="col-md-8">
+            <label asp-for="Input.Title" class="form-label"></label>
+            <input asp-for="Input.Title" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.Title" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.Author" class="form-label"></label>
+            <input asp-for="Input.Author" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.Author" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.Category" class="form-label"></label>
+            <input asp-for="Input.Category" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.Category" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.Isbn" class="form-label"></label>
+            <input asp-for="Input.Isbn" class="form-control" autocomplete="off" />
+            <span asp-validation-for="Input.Isbn" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-md-4">
+            <label asp-for="Input.PublishedYear" class="form-label"></label>
+            <input asp-for="Input.PublishedYear" class="form-control" inputmode="numeric" />
+            <span asp-validation-for="Input.PublishedYear" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-12">
+            <label asp-for="Input.Description" class="form-label"></label>
+            <textarea asp-for="Input.Description" class="form-control" rows="3"></textarea>
+            <span asp-validation-for="Input.Description" class="field-validation-error"></span>
+        </div>
+
+        <div class="col-12 form-actions">
+            <button type="submit" class="btn btn-brand px-4">Запази промените</button>
+            <a class="btn btn-outline-brand" asp-page="/Books/Details" asp-route-id="@Model.Book.Id">Отказ</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

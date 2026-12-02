@@ -6,7 +6,7 @@
 
 <section class="page-head">
     <div>
-        <div class="eyebrow">Спринт 4</div>
+        <div class="eyebrow">Спринт 5</div>
         <h2>Архитектура на приложението</h2>
         <p>Как е организиран кодът и кой компонент за какво отговаря.</p>
     </div>
@@ -25,7 +25,7 @@
         <div class="layer-card">
             <span class="layer-step">02 · Application</span>
             <h4>Бизнес логика</h4>
-            <p>LibraryService координира заявките, а интерфейсите на repository-тата пазят достъпа до данни абстрахиран.</p>
+            <p>LibraryService координира заявките и валидацията, а интерфейсите на repository-тата пазят достъпа до данни абстрахиран.</p>
         </div>
         <div class="layer-card">
             <span class="layer-step">03 · Infrastructure</span>
@@ -40,7 +40,7 @@
         <div class="layer-card">
             <span class="layer-step">05 · Tests</span>
             <h4>Проверки</h4>
-            <p>xUnit тестове за правилата на домейна – срокове, просрочия и невалидни операции.</p>
+            <p>xUnit тестове за домейна, валидацията и услугата – срокове, уникални номера и невалидни операции.</p>
         </div>
     </div>
 </section>
@@ -72,6 +72,9 @@
 </section>
 
 <div class="note-box">
+    <strong>Запис на данни (Спринт 5):</strong> Razor Page → <code>LibraryService</code> → валидация и проверка за уникалност →
+    repository → <code>IUnitOfWork.SaveChangesAsync</code> → SQLite. Грешките се връщат като <code>ValidationError</code>
+    и се показват до съответното поле.<br />
     <strong>Пълна документация:</strong> диаграмите, таблицата с отговорности и решенията са описани в
     <code>docs/04_architecture.md</code>, а backlog-ът – в <code>docs/backlog.md</code>.
 </div>

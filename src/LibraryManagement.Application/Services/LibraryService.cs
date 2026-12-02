@@ -1,31 +1,33 @@
 using LibraryManagement.Application.Abstractions;
 using LibraryManagement.Application.Abstractions.Persistence;
 using LibraryManagement.Application.Models;
+using LibraryManagement.Application.Validation;
 using LibraryManagement.Domain.Entities;
+using LibraryManagement.Domain.Enums;
 
 namespace LibraryManagement.Application.Services;
 
 /// <summary>
-/// Координира четенето на данни и прилагането на бизнес правилата.
-/// На този етап (Спринт 4) реализира заявките за таблото, каталога,
-/// читателите и активните заемания. Операциите по заемане и връщане
-/// ще бъдат добавени тук в Спринт 5 – те отново ще минават през този клас,
-/// а не директно през repository интерфейсите.
+/// Координира четенето и записването на данни и прилага бизнес правилата.
+/// UI слоят извиква само този клас – той не познава EF Core и repository реализациите.
 /// </summary>
 public sealed class LibraryService : ILibraryService
 {
     private readonly IBookRepository _books;
     private readonly IReaderRepository _readers;
     private readonly ILoanRepository _loans;
+    private readonly IUnitOfWork _unitOfWork;
 
     public LibraryService(
         IBookRepository books,
         IReaderRepository readers,
-        ILoanRepository loans)
+        ILoanRepository loans,
+        IUnitOfWork unitOfWork)
     {
         _books = books;
         _readers = readers;
         _loans = loans;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<DashboardStats> GetDashboardStatsAsync(
@@ -81,6 +83,209 @@ public sealed class LibraryService : ILibraryService
             .ToList();
     }
 
+    public async Task<BookDetails?> GetBookAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var book = await _books.GetByIdAsync(id, cancellationToken);
+
+        return book is null ? null : MapBook(book);
+    }
+
+    public async Task<OperationResult<int>> CreateBookAsync(
+        BookInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var validation = BookInputValidator.Validate(input);
+
+        if (!validation.IsValid)
+        {
+            return OperationResult<int>.Fail(validation.Errors);
+        }
+
+        var value = validation.Value;
+
+        if (value.Isbn is not null &&
+            await _books.IsbnExistsAsync(value.Isbn, cancellationToken: cancellationToken))
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                nameof(BookInput.Isbn),
+                $"Вече има книга с ISBN {value.Isbn}."));
+        }
+
+        var book = new Book
+        {
+            Title = value.Title,
+            Author = value.Author,
+            Category = value.Category,
+            Isbn = value.Isbn,
+            PublishedYear = value.PublishedYear,
+            Description = value.Description
+        };
+
+        _books.Add(book);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult<int>.Ok(book.Id);
+    }
+
+    public async Task<OperationResult> UpdateBookAsync(
+        int id,
+        BookInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var book = await _books.GetByIdAsync(id, cancellationToken);
+
+        if (book is null)
+        {
+            return OperationResult.Fail(new ValidationError(
+                string.Empty,
+                "Книгата не е намерена."));
+        }
+
+        var validation = BookInputValidator.Validate(input);
+
+        if (!validation.IsValid)
+        {
+            return OperationResult.Fail(validation.Errors);
+        }
+
+        var value = validation.Value;
+
+        if (value.Isbn is not null &&
+            await _books.IsbnExistsAsync(value.Isbn, id, cancellationToken))
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(BookInput.Isbn),
+                $"Вече има друга книга с ISBN {value.Isbn}."));
+        }
+
+        book.Title = value.Title;
+        book.Author = value.Author;
+        book.Category = value.Category;
+        book.Isbn = value.Isbn;
+        book.PublishedYear = value.PublishedYear;
+        book.Description = value.Description;
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult.Ok();
+    }
+
+    public async Task<OperationResult<int>> AddCopyAsync(
+        int bookId,
+        string inventoryNumber,
+        CancellationToken cancellationToken = default)
+    {
+        var book = await _books.GetByIdAsync(bookId, cancellationToken);
+
+        if (book is null)
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                string.Empty,
+                "Книгата не е намерена."));
+        }
+
+        var validation = BookCopyInputValidator.Validate(
+            new BookCopyInput(inventoryNumber, BookCopyStatus.Available));
+
+        if (!validation.IsValid)
+        {
+            return OperationResult<int>.Fail(validation.Errors);
+        }
+
+        var value = validation.Value;
+
+        if (await _books.InventoryNumberExistsAsync(
+                value.InventoryNumber,
+                cancellationToken: cancellationToken))
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                nameof(BookCopyInput.InventoryNumber),
+                $"Инвентарният номер „{value.InventoryNumber}“ вече се използва от друго копие."));
+        }
+
+        var copy = new BookCopy
+        {
+            BookId = bookId,
+            InventoryNumber = value.InventoryNumber,
+            Status = BookCopyStatus.Available
+        };
+
+        _books.AddCopy(copy);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult<int>.Ok(copy.Id);
+    }
+
+    public async Task<BookCopyDetails?> GetCopyAsync(
+        int copyId,
+        CancellationToken cancellationToken = default)
+    {
+        var copy = await _books.GetCopyByIdAsync(copyId, cancellationToken);
+
+        return copy is null
+            ? null
+            : new BookCopyDetails(
+                copy.Id,
+                copy.BookId,
+                copy.Book.Title,
+                copy.InventoryNumber,
+                copy.Status);
+    }
+
+    public async Task<OperationResult> UpdateCopyAsync(
+        int copyId,
+        BookCopyInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var copy = await _books.GetCopyByIdAsync(copyId, cancellationToken);
+
+        if (copy is null)
+        {
+            return OperationResult.Fail(new ValidationError(
+                string.Empty,
+                "Копието не е намерено."));
+        }
+
+        if (copy.Status == BookCopyStatus.OnLoan)
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(BookCopyInput.Status),
+                "Заето копие не може да се редактира, докато не бъде върнато."));
+        }
+
+        var validation = BookCopyInputValidator.Validate(input);
+
+        if (!validation.IsValid)
+        {
+            return OperationResult.Fail(validation.Errors);
+        }
+
+        var value = validation.Value;
+
+        if (await _books.InventoryNumberExistsAsync(
+                value.InventoryNumber,
+                copyId,
+                cancellationToken))
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(BookCopyInput.InventoryNumber),
+                $"Инвентарният номер „{value.InventoryNumber}“ вече се използва от друго копие."));
+        }
+
+        copy.InventoryNumber = value.InventoryNumber;
+
+        if (copy.Status != value.Status)
+        {
+            copy.ChangeStatus(value.Status);
+        }
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult.Ok();
+    }
+
     public async Task<IReadOnlyList<ReaderListItem>> GetReadersAsync(
         CancellationToken cancellationToken = default)
     {
@@ -96,6 +301,107 @@ public sealed class LibraryService : ILibraryService
                 reader.ActiveLoanCount,
                 reader.IsActive))
             .ToList();
+    }
+
+    public async Task<ReaderDetails?> GetReaderAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var reader = await _readers.GetByIdWithActiveLoansAsync(id, cancellationToken);
+
+        return reader is null ? null : MapReader(reader);
+    }
+
+    public async Task<OperationResult<int>> CreateReaderAsync(
+        ReaderInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var validation = ReaderInputValidator.Validate(input);
+
+        if (!validation.IsValid)
+        {
+            return OperationResult<int>.Fail(validation.Errors);
+        }
+
+        var value = validation.Value;
+
+        if (await _readers.SchoolNumberExistsAsync(
+                value.SchoolNumber,
+                cancellationToken: cancellationToken))
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                nameof(ReaderInput.SchoolNumber),
+                $"Училищен номер „{value.SchoolNumber}“ вече е регистриран."));
+        }
+
+        var reader = new Reader
+        {
+            SchoolNumber = value.SchoolNumber,
+            FirstName = value.FirstName,
+            LastName = value.LastName,
+            ClassName = value.ClassName,
+            Type = value.Type,
+            Email = value.Email,
+            IsActive = value.IsActive
+        };
+
+        _readers.Add(reader);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult<int>.Ok(reader.Id);
+    }
+
+    public async Task<OperationResult> UpdateReaderAsync(
+        int id,
+        ReaderInput input,
+        CancellationToken cancellationToken = default)
+    {
+        var reader = await _readers.GetByIdWithActiveLoansAsync(id, cancellationToken);
+
+        if (reader is null)
+        {
+            return OperationResult.Fail(new ValidationError(
+                string.Empty,
+                "Читателят не е намерен."));
+        }
+
+        var validation = ReaderInputValidator.Validate(input);
+
+        if (!validation.IsValid)
+        {
+            return OperationResult.Fail(validation.Errors);
+        }
+
+        var value = validation.Value;
+
+        if (await _readers.SchoolNumberExistsAsync(
+                value.SchoolNumber,
+                id,
+                cancellationToken))
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(ReaderInput.SchoolNumber),
+                $"Училищен номер „{value.SchoolNumber}“ вече е регистриран от друг читател."));
+        }
+
+        if (!value.IsActive && reader.ActiveLoanCount > 0)
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(ReaderInput.IsActive),
+                "Читател с активни заемания не може да бъде деактивиран."));
+        }
+
+        reader.SchoolNumber = value.SchoolNumber;
+        reader.FirstName = value.FirstName;
+        reader.LastName = value.LastName;
+        reader.ClassName = value.ClassName;
+        reader.Type = value.Type;
+        reader.Email = value.Email;
+        reader.ChangeActiveStatus(value.IsActive);
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult.Ok();
     }
 
     public async Task<IReadOnlyList<LoanListItem>> GetActiveLoansAsync(
@@ -118,5 +424,55 @@ public sealed class LibraryService : ILibraryService
                 loan.IsOverdue(now),
                 loan.DaysOverdue(now)))
             .ToList();
+    }
+
+    private static BookDetails MapBook(Book book) =>
+        new(
+            book.Id,
+            book.Title,
+            book.Author,
+            book.Category,
+            book.Isbn,
+            book.PublishedYear,
+            book.Description,
+            book.CreatedAtUtc,
+            book.Copies
+                .OrderBy(copy => copy.InventoryNumber, StringComparer.OrdinalIgnoreCase)
+                .Select(copy => new BookCopyItem(
+                    copy.Id,
+                    copy.InventoryNumber,
+                    copy.Status,
+                    copy.Status == BookCopyStatus.OnLoan,
+                    copy.AddedAtUtc))
+                .ToList());
+
+    private static ReaderDetails MapReader(Reader reader)
+    {
+        var now = DateTime.UtcNow;
+
+        var activeLoans = reader.Loans
+            .Where(loan => loan.Status == LoanStatus.Active)
+            .OrderBy(loan => loan.DueDateUtc)
+            .Select(loan => new ReaderLoanItem(
+                loan.Id,
+                loan.BookCopy.Book.Title,
+                loan.BookCopy.InventoryNumber,
+                loan.LoanDateUtc,
+                loan.DueDateUtc,
+                loan.IsOverdue(now),
+                loan.DaysOverdue(now)))
+            .ToList();
+
+        return new ReaderDetails(
+            reader.Id,
+            reader.SchoolNumber,
+            reader.FirstName,
+            reader.LastName,
+            reader.ClassName,
+            reader.Type,
+            reader.Email,
+            reader.IsActive,
+            reader.RegisteredAtUtc,
+            activeLoans);
     }
 }

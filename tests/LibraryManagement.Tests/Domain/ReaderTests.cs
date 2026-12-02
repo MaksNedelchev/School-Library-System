@@ -58,4 +58,34 @@ public class ReaderTests
 
         Assert.Equal(1, reader.ActiveLoanCount);
     }
+
+    [Fact]
+    public void ChangeActiveStatus_WhenNoLoans_DeactivatesReader()
+    {
+        var reader = new Reader();
+
+        reader.ChangeActiveStatus(false);
+
+        Assert.False(reader.IsActive);
+    }
+
+    [Fact]
+    public void ChangeActiveStatus_WhenActiveLoans_Throws()
+    {
+        var reader = new Reader();
+        reader.Loans.Add(ActiveLoan());
+
+        Assert.Throws<InvalidOperationException>(
+            () => reader.ChangeActiveStatus(false));
+    }
+
+    [Fact]
+    public void ChangeActiveStatus_CanReactivateReader()
+    {
+        var reader = new Reader { IsActive = false };
+
+        reader.ChangeActiveStatus(true);
+
+        Assert.True(reader.IsActive);
+    }
 }

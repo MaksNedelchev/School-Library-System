@@ -19,7 +19,47 @@ public interface ILibraryService
         string? searchTerm,
         CancellationToken cancellationToken = default);
 
+    Task<BookDetails?> GetBookAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<OperationResult<int>> CreateBookAsync(
+        BookInput input,
+        CancellationToken cancellationToken = default);
+
+    Task<OperationResult> UpdateBookAsync(
+        int id,
+        BookInput input,
+        CancellationToken cancellationToken = default);
+
+    Task<OperationResult<int>> AddCopyAsync(
+        int bookId,
+        string inventoryNumber,
+        CancellationToken cancellationToken = default);
+
+    Task<BookCopyDetails?> GetCopyAsync(
+        int copyId,
+        CancellationToken cancellationToken = default);
+
+    Task<OperationResult> UpdateCopyAsync(
+        int copyId,
+        BookCopyInput input,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<ReaderListItem>> GetReadersAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<ReaderDetails?> GetReaderAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    Task<OperationResult<int>> CreateReaderAsync(
+        ReaderInput input,
+        CancellationToken cancellationToken = default);
+
+    Task<OperationResult> UpdateReaderAsync(
+        int id,
+        ReaderInput input,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<LoanListItem>> GetActiveLoansAsync(

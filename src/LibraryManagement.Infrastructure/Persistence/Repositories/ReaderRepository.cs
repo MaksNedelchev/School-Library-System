@@ -20,6 +20,30 @@ internal sealed class ReaderRepository : IReaderRepository
             .ThenBy(reader => reader.FirstName)
             .ToListAsync(cancellationToken);
 
+    public Task<Reader?> GetByIdWithActiveLoansAsync(
+        int id,
+        CancellationToken cancellationToken = default) =>
+        _db.Readers
+            .Include(reader => reader.Loans.Where(loan => loan.Status == LoanStatus.Active))
+                .ThenInclude(loan => loan.BookCopy)
+                    .ThenInclude(copy => copy.Book)
+            .FirstOrDefaultAsync(reader => reader.Id == id, cancellationToken);
+
+    public Task<bool> SchoolNumberExistsAsync(
+        string schoolNumber,
+        int? excludeReaderId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = schoolNumber.Trim().ToUpperInvariant();
+
+        return _db.Readers.AnyAsync(
+            reader => reader.SchoolNumber.ToUpper() == normalized &&
+                      (!excludeReaderId.HasValue || reader.Id != excludeReaderId.Value),
+            cancellationToken);
+    }
+
+    public void Add(Reader reader) => _db.Readers.Add(reader);
+
     public Task<int> CountAsync(CancellationToken cancellationToken = default) =>
         _db.Readers.CountAsync(cancellationToken);
 }
