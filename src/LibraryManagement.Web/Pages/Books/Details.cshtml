@@ -86,9 +86,17 @@
                             </td>
                             <td>@copy.AddedAtUtc.ToLocalTime().ToString("dd.MM.yyyy")</td>
                             <td class="text-end">
-                                <a class="btn btn-sm btn-outline-brand"
-                                   asp-page="/Books/Copies/Edit"
-                                   asp-route-id="@copy.Id">Редакция</a>
+                                <div class="row-actions">
+                                    @if (copy.Status == BookCopyStatus.Available)
+                                    {
+                                        <a class="btn btn-sm btn-brand"
+                                           asp-page="/Loans/Create"
+                                           asp-route-copyId="@copy.Id">Заеми</a>
+                                    }
+                                    <a class="btn btn-sm btn-outline-brand"
+                                       asp-page="/Books/Copies/Edit"
+                                       asp-route-id="@copy.Id">Редакция</a>
+                                </div>
                             </td>
                         </tr>
                     }

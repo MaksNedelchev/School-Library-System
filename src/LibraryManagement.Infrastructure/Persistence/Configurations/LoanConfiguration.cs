@@ -19,7 +19,13 @@ internal sealed class LoanConfiguration : IEntityTypeConfiguration<Loan>
 
         builder.HasIndex(loan => new { loan.Status, loan.DueDateUtc });
         builder.HasIndex(loan => loan.ReaderId);
-        builder.HasIndex(loan => loan.BookCopyId);
+
+        // Едно копие може да участва само в едно активно заемане.
+        // Филтрираният уникален индекс пази това и на ниво база данни,
+        // дори ако две заявки пристигнат едновременно.
+        builder.HasIndex(loan => loan.BookCopyId)
+            .IsUnique()
+            .HasFilter("\"Status\" = 'Active'");
 
         // Историята не трябва да се губи при изтриване на читател или копие.
         // Затова връзките са Restrict – изтриването се прави съзнателно от услугата.

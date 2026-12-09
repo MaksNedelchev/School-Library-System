@@ -1,5 +1,6 @@
 using LibraryManagement.Domain.Entities;
 using LibraryManagement.Domain.Enums;
+using LibraryManagement.Domain.Policies;
 
 namespace LibraryManagement.Tests.Domain;
 
@@ -12,6 +13,31 @@ public class LoanTests
         DueDateUtc = loanDate.Date.AddDays(14),
         Status = LoanStatus.Active
     };
+
+    [Fact]
+    public void Create_SetsActiveStatusAndDueDate()
+    {
+        var loanDate = new DateTime(2026, 11, 1, 10, 30, 0);
+
+        var loan = Loan.Create(readerId: 5, bookCopyId: 7, loanDate);
+
+        Assert.Equal(5, loan.ReaderId);
+        Assert.Equal(7, loan.BookCopyId);
+        Assert.Equal(loanDate, loan.LoanDateUtc);
+        Assert.Equal(loanDate.Date.AddDays(LoanPolicy.LoanPeriodDays), loan.DueDateUtc);
+        Assert.Equal(LoanStatus.Active, loan.Status);
+        Assert.True(loan.IsActive);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(-1, 2)]
+    public void Create_WithInvalidIds_Throws(int readerId, int bookCopyId)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Loan.Create(readerId, bookCopyId, DateTime.UtcNow));
+    }
 
     [Fact]
     public void NewLoan_IsActiveAndNotOverdue()

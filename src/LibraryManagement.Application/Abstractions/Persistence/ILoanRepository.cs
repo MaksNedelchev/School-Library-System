@@ -11,6 +11,16 @@ public interface ILoanRepository
     Task<IReadOnlyList<Loan>> GetActiveAsync(
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Връща заемане с копието и книгата му. Записът се проследява от EF Core,
+    /// за да може да бъде приключен при връщане.
+    /// </summary>
+    Task<Loan?> GetLoanByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default);
+
+    void Add(Loan loan);
+
     Task<int> CountActiveAsync(CancellationToken cancellationToken = default);
 
     /// <summary>Брои активните заемания, чийто срок е изтекъл към дадена дата.</summary>

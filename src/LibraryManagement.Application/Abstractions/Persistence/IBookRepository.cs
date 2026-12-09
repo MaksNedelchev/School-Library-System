@@ -21,6 +21,13 @@ public interface IBookRepository
     Task<BookCopy?> GetCopyByIdAsync(int copyId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Връща всички налични копия с данните на книгата им,
+    /// подредени по заглавие и инвентарен номер – за избор при заемане.
+    /// </summary>
+    Task<IReadOnlyList<BookCopy>> GetAvailableCopiesAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Проверява дали ISBN вече е използван от друга книга.
     /// Сравнението е без значение от главни/малки букви.
     /// </summary>

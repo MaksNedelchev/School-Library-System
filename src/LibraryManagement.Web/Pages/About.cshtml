@@ -6,7 +6,7 @@
 
 <section class="page-head">
     <div>
-        <div class="eyebrow">Спринт 5</div>
+        <div class="eyebrow">Спринт 6</div>
         <h2>Архитектура на приложението</h2>
         <p>Как е организиран кодът и кой компонент за какво отговаря.</p>
     </div>
@@ -25,7 +25,7 @@
         <div class="layer-card">
             <span class="layer-step">02 · Application</span>
             <h4>Бизнес логика</h4>
-            <p>LibraryService координира заявките и валидацията, а интерфейсите на repository-тата пазят достъпа до данни абстрахиран.</p>
+            <p>LibraryService координира заявките, валидацията и заемането – проверява наличност, лимит и активен читател.</p>
         </div>
         <div class="layer-card">
             <span class="layer-step">03 · Infrastructure</span>
@@ -40,7 +40,7 @@
         <div class="layer-card">
             <span class="layer-step">05 · Tests</span>
             <h4>Проверки</h4>
-            <p>xUnit тестове за домейна, валидацията и услугата – срокове, уникални номера и невалидни операции.</p>
+            <p>xUnit тестове за домейна, валидацията, услугата и SQLite – успешно и отказано заемане, връщане и уникални индекси.</p>
         </div>
     </div>
 </section>
@@ -59,22 +59,24 @@
 </section>
 
 <section class="panel mb-4">
-    <h3>Път на една заявка</h3>
-    <p class="panel-subtitle">Пример с отваряне на каталога.</p>
+    <h3>Път на едно заемане</h3>
+    <p class="panel-subtitle">Пример с регистриране на заемане и връщане.</p>
 
     <ol class="mb-0">
-        <li class="mb-2">Razor Page <code>Books/Index</code> получава GET заявката.</li>
-        <li class="mb-2">PageModel-ът извиква <code>ILibraryService.SearchBooksAsync</code>.</li>
-        <li class="mb-2"><code>LibraryService</code> извлича книгите през <code>IBookRepository</code> и прилага филтрирането.</li>
-        <li class="mb-2"><code>BookRepository</code> изпълнява EF Core заявка през <code>LibraryDbContext</code>.</li>
-        <li>Резултатът се връща като <code>BookListItem</code> и се визуализира – без EF Core типове в UI.</li>
+        <li class="mb-2">Razor Page <code>Loans/Create</code> получава избраните читател и екземпляр.</li>
+        <li class="mb-2">PageModel-ът извиква <code>ILibraryService.BorrowAsync(readerId, copyId)</code>.</li>
+        <li class="mb-2"><code>LibraryService</code> зарежда читателя и копието и проверява: активен читател, свободен лимит и налично копие.</li>
+        <li class="mb-2"><code>Loan.Create</code> изчислява крайния срок, а <code>BookCopy.MarkAsLoaned</code> маркира копието като заето.</li>
+        <li class="mb-2">Записът минава през repository-тата и <code>IUnitOfWork.SaveChangesAsync</code>.</li>
+        <li>При връщане <code>Loan.MarkReturned</code> и <code>BookCopy.MarkAsReturned</code> освобождават копието в една операция.</li>
     </ol>
 </section>
 
 <div class="note-box">
-    <strong>Запис на данни (Спринт 5):</strong> Razor Page → <code>LibraryService</code> → валидация и проверка за уникалност →
+    <strong>Запис и заемане (Спринт 6):</strong> Razor Page → <code>LibraryService</code> → проверки и валидация →
     repository → <code>IUnitOfWork.SaveChangesAsync</code> → SQLite. Грешките се връщат като <code>ValidationError</code>
     и се показват до съответното поле.<br />
     <strong>Пълна документация:</strong> диаграмите, таблицата с отговорности и решенията са описани в
-    <code>docs/04_architecture.md</code>, а backlog-ът – в <code>docs/backlog.md</code>.
+    <code>docs/04_architecture.md</code>, заеманията – в <code>docs/06_loans_and_returns.md</code>,
+    а backlog-ът – в <code>docs/backlog.md</code>.
 </div>

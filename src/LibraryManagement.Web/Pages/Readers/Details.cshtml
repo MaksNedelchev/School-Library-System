@@ -12,7 +12,11 @@
         <p>Училищен № @reader.SchoolNumber</p>
     </div>
     <div class="page-actions">
-        <a class="btn btn-brand" asp-page="/Readers/Edit" asp-route-id="@reader.Id">Редакция</a>
+        @if (reader.IsActive)
+        {
+            <a class="btn btn-brand" asp-page="/Loans/Create" asp-route-readerId="@reader.Id">Заеми книга</a>
+        }
+        <a class="btn btn-outline-brand" asp-page="/Readers/Edit" asp-route-id="@reader.Id">Редакция</a>
         <a class="btn btn-outline-brand" asp-page="/Readers/Index">Читатели</a>
     </div>
 </section>

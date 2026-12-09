@@ -33,6 +33,16 @@ internal sealed class BookRepository : IBookRepository
             .Include(copy => copy.Book)
             .FirstOrDefaultAsync(copy => copy.Id == copyId, cancellationToken);
 
+    public async Task<IReadOnlyList<BookCopy>> GetAvailableCopiesAsync(
+        CancellationToken cancellationToken = default) =>
+        await _db.BookCopies
+            .AsNoTracking()
+            .Include(copy => copy.Book)
+            .Where(copy => copy.Status == BookCopyStatus.Available)
+            .OrderBy(copy => copy.Book.Title)
+            .ThenBy(copy => copy.InventoryNumber)
+            .ToListAsync(cancellationToken);
+
     public Task<bool> IsbnExistsAsync(
         string isbn,
         int? excludeBookId = null,

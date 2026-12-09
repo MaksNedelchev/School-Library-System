@@ -2,6 +2,7 @@ using LibraryManagement.Application.Models;
 using LibraryManagement.Application.Services;
 using LibraryManagement.Domain.Entities;
 using LibraryManagement.Domain.Enums;
+using LibraryManagement.Domain.Policies;
 using LibraryManagement.Infrastructure.Persistence;
 using LibraryManagement.Infrastructure.Persistence.Repositories;
 using Microsoft.Data.Sqlite;
@@ -164,8 +165,7 @@ public sealed class LibraryServiceIntegrationTests : IDisposable
 
     [Fact]
     public async Task UpdateReader_DeactivatingReaderWithActiveLoan_IsRejected()
-    {
-        var book = await _service.CreateBookAsync(ValidBook());
+    {        var book = await _service.CreateBookAsync(ValidBook());
         var copy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
         var reader = await _service.CreateReaderAsync(ValidReader());
 
@@ -192,5 +192,136 @@ public sealed class LibraryServiceIntegrationTests : IDisposable
 
         await using var verify = NewContext();
         Assert.True((await verify.Readers.SingleAsync()).IsActive);
+    }
+
+    [Fact]
+    public async Task BorrowAndReturn_PersistsLoanAndCopyStatus()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var copy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
+        var reader = await _service.CreateReaderAsync(ValidReader());
+
+        var borrow = await _service.BorrowAsync(reader.Value, copy.Value);
+
+        Assert.True(borrow.IsSuccess);
+
+        await using (var verify = NewContext())
+        {
+            var loan = await verify.Loans
+                .Include(item => item.BookCopy)
+                .SingleAsync();
+
+            Assert.Equal(reader.Value, loan.ReaderId);
+            Assert.Equal(copy.Value, loan.BookCopyId);
+            Assert.Equal(LoanStatus.Active, loan.Status);
+            Assert.Equal(BookCopyStatus.OnLoan, loan.BookCopy.Status);
+            Assert.Equal(DateTime.UtcNow.Date, loan.LoanDateUtc.Date);
+            Assert.Equal(
+                DateTime.UtcNow.Date.AddDays(LoanPolicy.LoanPeriodDays),
+                loan.DueDateUtc.Date);
+        }
+
+        var returnResult = await _service.ReturnAsync(borrow.Value);
+
+        Assert.True(returnResult.IsSuccess);
+
+        await using (var verify = NewContext())
+        {
+            var loan = await verify.Loans.SingleAsync();
+            var returnedCopy = await verify.BookCopies.SingleAsync();
+
+            Assert.Equal(LoanStatus.Returned, loan.Status);
+            Assert.NotNull(loan.ReturnedAtUtc);
+            Assert.Equal(BookCopyStatus.Available, returnedCopy.Status);
+        }
+    }
+
+    [Fact]
+    public async Task Borrow_WhenCopyIsAlreadyOnLoan_IsRejected()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var copy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
+        var firstReader = await _service.CreateReaderAsync(ValidReader("12345"));
+        var secondReader = await _service.CreateReaderAsync(ValidReader("67890"));
+
+        var first = await _service.BorrowAsync(firstReader.Value, copy.Value);
+        var second = await _service.BorrowAsync(secondReader.Value, copy.Value);
+
+        Assert.True(first.IsSuccess);
+        Assert.False(second.IsSuccess);
+
+        await using var verify = NewContext();
+        Assert.Equal(1, await verify.Loans.CountAsync());
+        Assert.Equal(
+            BookCopyStatus.OnLoan,
+            (await verify.BookCopies.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task Borrow_WhenReaderHasThreeActiveLoans_IsRejected()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var reader = await _service.CreateReaderAsync(ValidReader());
+
+        for (var i = 0; i < LoanPolicy.MaxActiveLoansPerReader; i++)
+        {
+            var copy = await _service.AddCopyAsync(book.Value, $"ИНВ-00{i + 1}");
+            var borrow = await _service.BorrowAsync(reader.Value, copy.Value);
+            Assert.True(borrow.IsSuccess);
+        }
+
+        var fourthCopy = await _service.AddCopyAsync(book.Value, "ИНВ-004");
+        var rejected = await _service.BorrowAsync(reader.Value, fourthCopy.Value);
+
+        Assert.False(rejected.IsSuccess);
+        Assert.Contains(rejected.Errors, error => error.Field == "ReaderId");
+
+        await using var verify = NewContext();
+        Assert.Equal(
+            LoanPolicy.MaxActiveLoansPerReader,
+            await verify.Loans.CountAsync(loan => loan.Status == LoanStatus.Active));
+    }
+
+    [Fact]
+    public async Task UniqueActiveLoanIndex_RejectsSecondActiveLoanForSameCopy()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var copy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
+        var firstReader = await _service.CreateReaderAsync(ValidReader("12345"));
+        var secondReader = await _service.CreateReaderAsync(ValidReader("67890"));
+
+        var borrow = await _service.BorrowAsync(firstReader.Value, copy.Value);
+        Assert.True(borrow.IsSuccess);
+
+        _db.Loans.Add(new Loan
+        {
+            BookCopyId = copy.Value,
+            ReaderId = secondReader.Value,
+            LoanDateUtc = DateTime.UtcNow.Date,
+            DueDateUtc = DateTime.UtcNow.Date.AddDays(LoanPolicy.LoanPeriodDays),
+            Status = LoanStatus.Active
+        });
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Return_WhenLoanIsAlreadyReturned_IsRejected()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var copy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
+        var reader = await _service.CreateReaderAsync(ValidReader());
+        var borrow = await _service.BorrowAsync(reader.Value, copy.Value);
+
+        var first = await _service.ReturnAsync(borrow.Value);
+        var second = await _service.ReturnAsync(borrow.Value);
+
+        Assert.True(first.IsSuccess);
+        Assert.False(second.IsSuccess);
+
+        await using var verify = NewContext();
+        Assert.Equal(
+            0,
+            await verify.Loans.CountAsync(loan => loan.Status == LoanStatus.Active));
     }
 }

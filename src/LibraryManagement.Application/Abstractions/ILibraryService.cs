@@ -64,4 +64,24 @@ public interface ILibraryService
 
     Task<IReadOnlyList<LoanListItem>> GetActiveLoansAsync(
         CancellationToken cancellationToken = default);
+
+    /// <summary>Връща копията, които в момента са свободни за заемане.</summary>
+    Task<IReadOnlyList<AvailableCopyItem>> GetAvailableCopiesAsync(
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Регистрира заемане, ако читателят е активен, има свободен лимит
+    /// и избраното копие е налично. Връща ID на новото заемане.
+    /// </summary>
+    Task<OperationResult<int>> BorrowAsync(
+        int readerId,
+        int bookCopyId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Приключва активно заемане и връща копието в наличност.
+    /// </summary>
+    Task<OperationResult> ReturnAsync(
+        int loanId,
+        CancellationToken cancellationToken = default);
 }

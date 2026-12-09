@@ -4,6 +4,7 @@ using LibraryManagement.Application.Models;
 using LibraryManagement.Application.Validation;
 using LibraryManagement.Domain.Entities;
 using LibraryManagement.Domain.Enums;
+using LibraryManagement.Domain.Policies;
 
 namespace LibraryManagement.Application.Services;
 
@@ -424,6 +425,102 @@ public sealed class LibraryService : ILibraryService
                 loan.IsOverdue(now),
                 loan.DaysOverdue(now)))
             .ToList();
+    }
+
+    public async Task<IReadOnlyList<AvailableCopyItem>> GetAvailableCopiesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var copies = await _books.GetAvailableCopiesAsync(cancellationToken);
+
+        return copies
+            .Select(copy => new AvailableCopyItem(
+                copy.Id,
+                copy.Book.Title,
+                copy.Book.Author,
+                copy.InventoryNumber))
+            .ToList();
+    }
+
+    public async Task<OperationResult<int>> BorrowAsync(
+        int readerId,
+        int bookCopyId,
+        CancellationToken cancellationToken = default)
+    {
+        var reader = await _readers.GetByIdWithActiveLoansAsync(readerId, cancellationToken);
+
+        if (reader is null)
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                "ReaderId",
+                "Читателят не е намерен."));
+        }
+
+        if (!reader.IsActive)
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                "ReaderId",
+                "Неактивен читател не може да заема книги."));
+        }
+
+        var copy = await _books.GetCopyByIdAsync(bookCopyId, cancellationToken);
+
+        if (copy is null)
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                "BookCopyId",
+                "Екземплярът не е намерен."));
+        }
+
+        if (!copy.IsAvailable)
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                "BookCopyId",
+                $"Екземпляр „{copy.InventoryNumber}“ не е наличен. Изберете свободно копие."));
+        }
+
+        if (!reader.CanBorrowMore())
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                "ReaderId",
+                $"Читателят вече има {LoanPolicy.MaxActiveLoansPerReader} активни заемания. " +
+                "Върнете книга, преди да заемете нова."));
+        }
+
+        var loan = Loan.Create(readerId, bookCopyId, DateTime.UtcNow);
+
+        copy.MarkAsLoaned();
+        _loans.Add(loan);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult<int>.Ok(loan.Id);
+    }
+
+    public async Task<OperationResult> ReturnAsync(
+        int loanId,
+        CancellationToken cancellationToken = default)
+    {
+        var loan = await _loans.GetLoanByIdAsync(loanId, cancellationToken);
+
+        if (loan is null)
+        {
+            return OperationResult.Fail(new ValidationError(
+                string.Empty,
+                "Заемането не е намерено."));
+        }
+
+        if (!loan.IsActive)
+        {
+            return OperationResult.Fail(new ValidationError(
+                string.Empty,
+                "Заемането вече е приключено."));
+        }
+
+        loan.MarkReturned(DateTime.UtcNow);
+        loan.BookCopy.MarkAsReturned();
+
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return OperationResult.Ok();
     }
 
     private static BookDetails MapBook(Book book) =>

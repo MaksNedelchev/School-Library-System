@@ -10,6 +10,9 @@
         <h2>Активни заемания</h2>
         <p>Кой какво е заел и кога трябва да го върне.</p>
     </div>
+    <div class="page-actions">
+        <a class="btn btn-brand" asp-page="/Loans/Create">+ Ново заемане</a>
+    </div>
 </section>
 
 @if (Model.Loans.Count == 0)
@@ -20,7 +23,8 @@
                 <svg aria-hidden="true"><use href="#i-loans"></use></svg>
             </div>
             <h3>Няма активни заемания</h3>
-            <p>В момента всички книги са в библиотеката. Регистрирането на заемания предстои в Спринт 6.</p>
+            <p>Всички копия са в библиотеката. Регистрирайте заемане, когато читател вземе книга.</p>
+            <a class="btn btn-brand mt-3" asp-page="/Loans/Create">+ Ново заемане</a>
         </div>
     </div>
 }
@@ -37,6 +41,7 @@ else
                         <th scope="col">Заета на</th>
                         <th scope="col">Срок</th>
                         <th scope="col">Статус</th>
+                        <th scope="col" class="text-end">Действия</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -49,8 +54,8 @@ else
                                 <div class="cell-title">@loan.ReaderName</div>
                                 <div class="cell-sub">№ @loan.ReaderSchoolNumber</div>
                             </td>
-                            <td>@loan.LoanDateUtc.ToString("dd.MM.yyyy")</td>
-                            <td>@loan.DueDateUtc.ToString("dd.MM.yyyy")</td>
+                            <td>@loan.LoanDateUtc.ToLocalTime().ToString("dd.MM.yyyy")</td>
+                            <td>@loan.DueDateUtc.ToLocalTime().ToString("dd.MM.yyyy")</td>
                             <td>
                                 @if (loan.IsOverdue)
                                 {
@@ -62,6 +67,16 @@ else
                                 {
                                     <span class="badge-soft success">В срок</span>
                                 }
+                            </td>
+                            <td class="text-end">
+                                <form method="post"
+                                      asp-page-handler="Return"
+                                      asp-route-loanId="@loan.Id"
+                                      class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-brand">
+                                        Върни
+                                    </button>
+                                </form>
                             </td>
                         </tr>
                     }

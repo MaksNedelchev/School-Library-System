@@ -17,6 +17,7 @@ internal sealed class FakeLibraryStore :
     private int _nextBookId;
     private int _nextCopyId;
     private int _nextReaderId;
+    private int _nextLoanId;
 
     public List<Book> Books { get; } = new();
 
@@ -48,6 +49,23 @@ internal sealed class FakeLibraryStore :
         }
 
         return Task.FromResult(copy);
+    }
+
+    public Task<IReadOnlyList<BookCopy>> GetAvailableCopiesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var available = Copies
+            .Where(copy => copy.Status == BookCopyStatus.Available)
+            .OrderBy(copy => copy.Book.Title)
+            .ThenBy(copy => copy.InventoryNumber)
+            .ToList();
+
+        foreach (var copy in available)
+        {
+            copy.Book = Books.First(book => book.Id == copy.BookId);
+        }
+
+        return Task.FromResult<IReadOnlyList<BookCopy>>(available);
     }
 
     public Task<bool> IsbnExistsAsync(
@@ -131,9 +149,48 @@ internal sealed class FakeLibraryStore :
         Task.FromResult(Readers.Count);
 
     public Task<IReadOnlyList<Loan>> GetActiveAsync(
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Loan>>(
-            Loans.Where(loan => loan.Status == LoanStatus.Active).ToList());
+        CancellationToken cancellationToken = default)
+    {
+        var active = Loans
+            .Where(loan => loan.Status == LoanStatus.Active)
+            .OrderBy(loan => loan.DueDateUtc)
+            .ToList();
+
+        foreach (var loan in active)
+        {
+            Hydrate(loan);
+        }
+
+        return Task.FromResult<IReadOnlyList<Loan>>(active);
+    }
+
+    public Task<Loan?> GetLoanByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default)
+    {
+        var loan = Loans.FirstOrDefault(item => item.Id == id);
+
+        if (loan is not null)
+        {
+            Hydrate(loan);
+        }
+
+        return Task.FromResult(loan);
+    }
+
+    public void Add(Loan loan)
+    {
+        loan.Id = ++_nextLoanId;
+        Hydrate(loan);
+        loan.BookCopy.Loans.Add(loan);
+
+        if (!loan.Reader.Loans.Contains(loan))
+        {
+            loan.Reader.Loans.Add(loan);
+        }
+
+        Loans.Add(loan);
+    }
 
     public Task<int> CountActiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Loans.Count(loan => loan.Status == LoanStatus.Active));
@@ -147,4 +204,13 @@ internal sealed class FakeLibraryStore :
 
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(0);
+
+    private void Hydrate(Loan loan)
+    {
+        var copy = loan.BookCopy ?? Copies.First(item => item.Id == loan.BookCopyId);
+        copy.Book = Books.First(book => book.Id == copy.BookId);
+
+        loan.BookCopy = copy;
+        loan.Reader = Readers.First(reader => reader.Id == loan.ReaderId);
+    }
 }

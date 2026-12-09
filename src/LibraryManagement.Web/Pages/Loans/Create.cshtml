@@ -1,0 +1,75 @@
+@page
+@model LibraryManagement.Web.Pages.Loans.CreateModel
+@{
+    ViewData["Title"] = "Ново заемане";
+}
+
+<section class="page-head">
+    <div>
+        <div class="eyebrow">Обработка</div>
+        <h2>Ново заемане</h2>
+        <p>Изберете читател и свободен екземпляр. Срокът се изчислява автоматично.</p>
+    </div>
+    <div class="page-actions">
+        <a class="btn btn-outline-brand" asp-page="/Loans/Index">Назад към заеманията</a>
+    </div>
+</section>
+
+@if (Model.Readers.Count == 0 || Model.Copies.Count == 0)
+{
+    <div class="note-box mb-4">
+        <strong>Заемането не е възможно в момента.</strong>
+        @if (Model.Readers.Count == 0)
+        {
+            <span>Няма активни читатели – <a asp-page="/Readers/Create">добавете читател</a>.</span>
+        }
+        @if (Model.Copies.Count == 0)
+        {
+            <span>Няма свободни екземпляри – <a asp-page="/Books/Index">проверете каталога</a>.</span>
+        }
+    </div>
+}
+
+<div class="form-card">
+    <form method="post" class="row g-3">
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors alert alert-danger" role="alert"></div>
+
+        <div class="col-md-6">
+            <label asp-for="ReaderId" class="form-label"></label>
+            <select asp-for="ReaderId" asp-items="Model.ReaderOptions" class="form-select">
+                <option value="0">— Изберете читател —</option>
+            </select>
+            <span asp-validation-for="ReaderId" class="field-validation-error"></span>
+            <div class="form-hint">Показани са само активните читатели и текущият им брой заемания.</div>
+        </div>
+
+        <div class="col-md-6">
+            <label asp-for="BookCopyId" class="form-label"></label>
+            <select asp-for="BookCopyId" asp-items="Model.CopyOptions" class="form-select">
+                <option value="0">— Изберете свободен екземпляр —</option>
+            </select>
+            <span asp-validation-for="BookCopyId" class="field-validation-error"></span>
+            <div class="form-hint">Показани са само копия със статус „Налично“.</div>
+        </div>
+
+        <div class="col-12">
+            <div class="form-hint">
+                Срокът за връщане е @Model.LoanPeriodDays дни. До @Model.MaxActiveLoans активни
+                заемания на читател. Копието се маркира като заето веднага след записването.
+            </div>
+        </div>
+
+        <div class="col-12 form-actions">
+            <button type="submit"
+                    class="btn btn-brand px-4"
+                    disabled="@(Model.Readers.Count == 0 || Model.Copies.Count == 0)">
+                Регистрирай заемане
+            </button>
+            <a class="btn btn-outline-brand" asp-page="/Loans/Index">Отказ</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

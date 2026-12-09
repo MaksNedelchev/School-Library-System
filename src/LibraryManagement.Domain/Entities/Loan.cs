@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using LibraryManagement.Domain.Enums;
+using LibraryManagement.Domain.Policies;
 
 namespace LibraryManagement.Domain.Entities;
 
@@ -32,6 +33,26 @@ public class Loan
 
     [NotMapped]
     public bool IsActive => Status == LoanStatus.Active;
+
+    /// <summary>
+    /// Създава активно заемане с автоматично изчислен краен срок (BR-04).
+    /// Проверките за наличност и право на заемане са в <c>LibraryService</c>,
+    /// защото изискват заредени читател и копие.
+    /// </summary>
+    public static Loan Create(int readerId, int bookCopyId, DateTime loanDateUtc)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(readerId, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(bookCopyId, 1);
+
+        return new Loan
+        {
+            ReaderId = readerId,
+            BookCopyId = bookCopyId,
+            LoanDateUtc = loanDateUtc,
+            DueDateUtc = LoanPolicy.CalculateDueDate(loanDateUtc),
+            Status = LoanStatus.Active
+        };
+    }
 
     /// <summary>
     /// Заемането е просрочено, ако е активно и текущата дата е след крайния срок (BR-13).

@@ -23,6 +23,17 @@ internal sealed class LoanRepository : ILoanRepository
             .ThenBy(loan => loan.BookCopy.Book.Title)
             .ToListAsync(cancellationToken);
 
+    public Task<Loan?> GetLoanByIdAsync(
+        int id,
+        CancellationToken cancellationToken = default) =>
+        _db.Loans
+            .Include(loan => loan.BookCopy)
+                .ThenInclude(copy => copy.Book)
+            .Include(loan => loan.Reader)
+            .FirstOrDefaultAsync(loan => loan.Id == id, cancellationToken);
+
+    public void Add(Loan loan) => _db.Loans.Add(loan);
+
     public Task<int> CountActiveAsync(CancellationToken cancellationToken = default) =>
         _db.Loans.CountAsync(
             loan => loan.Status == LoanStatus.Active,
