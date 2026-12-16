@@ -242,31 +242,48 @@ sequenceDiagram
     participant D as LibraryDbContext
     participant DB as SQLite
 
-    L->>P: GET /Books?search=...
-    P->>S: SearchBooksAsync(term)
+    L->>P: GET /Books?search=...&onlyAvailable=...
+    P->>S: SearchBooksAsync(term, onlyAvailable)
     S->>R: GetCatalogAsync()
     R->>D: Books.Include(Copies)
     D->>DB: SELECT ...
     DB-->>D: редове
     D-->>R: Book entities
     R-->>S: IReadOnlyList<Book>
-    S->>S: филтрира по заглавие/автор/категория
+    S->>S: всяка дума в заглавие/автор/категория; филтър по наличност
     S-->>P: IReadOnlyList<BookListItem>
-    P-->>L: HTML таблица
+    P-->>L: HTML таблица с наличност
 ```
 
 ### 6.2. Заемане и връщане (реализирано в Спринт 6)
 
 1. PageModel извиква `ILibraryService.BorrowAsync(readerId, bookCopyId)`.
 2. `LibraryService` зарежда читателя с активните му заемания и избраното копие.
-3. Проверява: читателят е активен, има по-малко от 3 активни заемания, копието е налично.
+3. Проверява: читателят е активен, няма просрочени заемания (BR-23), има по-малко от 3 активни заемания, копието е налично.
 4. `Loan.Create` изчислява `DueDateUtc` чрез `LoanPolicy.CalculateDueDate`.
 5. `BookCopy.MarkAsLoaned()` маркира копието като заето; заемането се записва през repository и `IUnitOfWork`.
 6. При връщане: `Loan.MarkReturned(now)` + `BookCopy.MarkAsReturned()` в една операция.
 7. Филтриран уникален индекс върху `Loans.BookCopyId` (само за активни заемания) пази от двойно заемане и на ниво база.
+   При `DbUpdateException` `UnitOfWork` хвърля `PersistenceConflictException`, а услугата връща разбираема грешка.
 
 Това е причината правилата да са в домейна – услугата само координира, а инвариантите се пазят
 от самите обекти.
+
+### 6.3. Търсене, просрочия и съхранение (реализирано в Спринт 7)
+
+- **Търсене:** `SearchBooksAsync(search, onlyAvailable)` разделя заявката на думи и изисква
+  всяка дума да се среща в заглавие, автор или категория (`OrdinalIgnoreCase`). При
+  `onlyAvailable = true` остават само книги с `AvailableCopies > 0`.
+- **Заемания:** `GetActiveLoansAsync(search, onlyOverdue)` филтрира по книга, инвентарен номер,
+  име или училищен номер на читател и по просрочие спрямо `DateTime.UtcNow`.
+- **Просрочие:** `Loan.IsOverdue(now)` е `now.Date > DueDateUtc.Date` (в деня на срока още не е
+  просрочено); `Reader.HasOverdueLoans(now)` проверява активните заемания и се използва в
+  `BorrowAsync` за блокиране на ново заемане (BR-23).
+- **Съхранение:** SQLite файл `library.db`; относителният connection string се закача към
+  `ContentRootPath` в `AddLibraryInfrastructure`, за да е стабилно местоположението на базата.
+  Миграциите се прилагат при стартиране.
+- **Грешки:** `PersistenceConflictException` (Application) се хвърля от `UnitOfWork` при
+  `DbUpdateException`; `/Error` остава общата страница за неочаквани изключения.
 
 ---
 
@@ -284,15 +301,16 @@ sequenceDiagram
 | BR-08 – връщане само на активно заемане | `Loan.MarkReturned()` | ✅ готово |
 | BR-09 / BR-10 – дата на връщане и статус | `Loan.ReturnedAtUtc`, `Status` | ✅ готово |
 | BR-12 – забрана за повторно приключване | `Loan.MarkReturned()` хвърля изключение | ✅ готово |
-| BR-13 – просрочие след срока | `Loan.IsOverdue()` | ✅ готово |
+| BR-13 – просрочие след срока | `Loan.IsOverdue()`, `DaysOverdue()` | ✅ готово |
 | BR-14 – връщане на/преди срока не е просрочие | `IsOverdue` използва `>` | ✅ готово |
-| BR-15 – визуално обозначаване | `Loans/Index` badge | ✅ готово (четене) |
+| BR-15 – визуално обозначаване | `Loans/Index`, `Readers/Index`, `Readers/Details` | ✅ готово |
 | BR-16 – върнатото не е активно просрочие | `Status = Returned` | ✅ готово |
 | BR-18 – задължителни заглавие и автор | EF конфигурация + `BookInputValidator` | ✅ готово |
 | BR-19 – неотрицателен брой копия | Моделът брои реални `BookCopy` записи | ✅ по дизайн |
 | BR-20 – забрана за изтриване при активни заемания | `DeleteBehavior.Restrict` + бъдеща услуга | ✅ защита / ⏳ UI |
 | BR-21 – нов брой копия ≥ заети | бъдеща `LibraryService` проверка | ⏳ Спринт 5 |
 | BR-22 – уникален училищен номер | unique index върху `Readers.SchoolNumber` | ✅ готово |
+| BR-23 – забрана за заемане при просрочие (Спринт 7) | `Reader.HasOverdueLoans(now)` в `BorrowAsync` | ✅ готово |
 
 ---
 
@@ -381,9 +399,9 @@ erDiagram
 | Страница | Route | Отговорност | Данни |
 |---|---|---|---|
 | Начално табло | `/` | Обобщени показатели и бързи действия. | `DashboardStats` |
-| Каталог | `/Books` | Списък и търсене по заглавие/автор/категория. | `BookListItem` |
-| Читатели | `/Readers` | Списък на ученици и учители с активни заемания. | `ReaderListItem` |
-| Заемания | `/Loans` | Активни заемания, срокове и просрочия. | `LoanListItem` |
+| Каталог | `/Books` | Списък, търсене по заглавие/автор/категория, наличност и филтър „само налични“. | `BookListItem` |
+| Читатели | `/Readers` | Списък на ученици и учители с активни заемания и просрочия. | `ReaderListItem` |
+| Заемания | `/Loans` | Активни заемания, срокове, просрочия, търсене и филтър „само просрочени“. | `LoanListItem` |
 | За проекта | `/About` | Кратко обяснение на архитектурата за демонстрация. | – |
 | Грешка | `/Error` | Приятелско съобщение при изключение. | – |
 
@@ -398,16 +416,19 @@ erDiagram
 
 ```csharp
 builder.Services.AddRazorPages();
-builder.Services.AddLibraryInfrastructure(builder.Configuration);
+builder.Services.AddLibraryInfrastructure(
+    builder.Configuration,
+    builder.Environment.ContentRootPath);
 builder.Services.AddScoped<ILibraryService, LibraryService>();
 ```
 
 `AddLibraryInfrastructure` регистрира:
 
-- `LibraryDbContext` с SQLite connection string;
+- `LibraryDbContext` с SQLite connection string (относителният път се закача към `ContentRootPath`);
 - `IBookRepository` → `BookRepository`;
 - `IReaderRepository` → `ReaderRepository`;
-- `ILoanRepository` → `LoanRepository`.
+- `ILoanRepository` → `LoanRepository`;
+- `IUnitOfWork` → `UnitOfWork`.
 
 Животът на всички scoped услуги е обвързан с HTTP заявката. Това е стандартният модел за EF Core.
 
@@ -496,7 +517,8 @@ src/
 
 ### ADR-08 – Търсене в паметта за кирилица
 
-**Решение:** `LibraryService` зарежда каталога и филтрира с `StringComparison.OrdinalIgnoreCase`.  
+**Решение:** `LibraryService` зарежда каталога и филтрира с `StringComparison.OrdinalIgnoreCase`
+по всяка дума от заявката (в заглавие, автор и категория).  
 **Причина:** SQLite `LIKE`/`lower()` не обработва коректно кирилица по подразбиране.  
 **Последица:** при 100+ книги е незабележимо; при голям обем ще се добавят нормализирани колони
 (`TitleSearch`) или full-text index.
@@ -506,6 +528,21 @@ src/
 **Решение:** `Database.Migrate()` в `Program.cs`.  
 **Причина:** всеки от екипа стартира с актуална схема без ръчни команди.  
 **Последица:** в production миграциите се местят в контролиран deployment процес.
+
+### ADR-10 – Относителният път на SQLite се закача към `ContentRootPath`
+
+**Решение:** `AddLibraryInfrastructure` получава `ContentRootPath` и преобразува относителния
+`Data Source` в абсолютен път към папката на уеб проекта.  
+**Причина:** `library.db` да е на едно и също място независимо от работната директория на процеса.  
+**Последица:** абсолютни пътища и `:memory:` не се променят; тестовите бази могат да задават свой път.
+
+### ADR-11 – `PersistenceConflictException` в Application слоя
+
+**Решение:** `UnitOfWork` хваща `DbUpdateException` и хвърля `PersistenceConflictException`
+(дефинирано в Application), което `BorrowAsync` превръща в `ValidationError`.  
+**Причина:** Application и Web да не зависят от EF Core, а потребителят да получава разбираемо
+съобщение при конфликт на уникален индекс.  
+**Последица:** при други инфраструктурни грешки `/Error` остава последна защита.
 
 ---
 
@@ -533,6 +570,7 @@ src/
 | Защо `BookCopy`? | За да знаем кое точно копие е заето и да пазим история. |
 | Къде е правилото за 14 дни? | В `LoanPolicy`, използвано от `LibraryService` и домейна. |
 | Как се изчислява просрочие? | `Loan.IsOverdue(now)` сравнява датата с `DueDateUtc`; равенството не е просрочие. |
+| Как се блокира заемане при просрочие? | `Reader.HasOverdueLoans(now)` се проверява в `BorrowAsync` и връща грешка до полето „Читател“. |
 | Как UI получава данни? | PageModel → `ILibraryService` → repository → `DbContext` → SQLite. |
 | Какво става при рестарт? | SQLite файлът пази данните; миграцията се прилага автоматично. |
 | Как се добавя нова функционалност? | Нов метод в Application, реализация в Infrastructure, PageModel и Razor Page. |
@@ -543,7 +581,7 @@ src/
 2. Отворете `/Books` – демонстрирайте търсене и обяснете пътя на заявката.
 3. Отворете `/About` – покажете слоевете и връзките.
 4. Отворете `docs/04_architecture.md` – покажете Mermaid диаграмите.
-5. Изпълнете `dotnet test` – 17 теста за домейна.
+5. Изпълнете `dotnet test` – 137 теста за домейна, Application и SQLite интеграция.
 6. Покажете `git log --oneline` – смислени commit-и и история.
 
 ---
