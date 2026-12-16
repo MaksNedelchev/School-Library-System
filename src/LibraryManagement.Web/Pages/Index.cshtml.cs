@@ -15,6 +15,8 @@ public class IndexModel : PageModel
 
     public DashboardStats Stats { get; private set; } = new(0, 0, 0, 0, 0, 0);
 
+    public bool HasOverdue => Stats.OverdueLoans > 0;
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
         Stats = await _libraryService.GetDashboardStatsAsync(cancellationToken);

@@ -17,13 +17,21 @@ public class IndexModel : PageModel
     [BindProperty(SupportsGet = true)]
     public string? Search { get; set; }
 
+    [BindProperty(SupportsGet = true)]
+    public bool OnlyAvailable { get; set; }
+
     public IReadOnlyList<BookListItem> Books { get; private set; } =
         Array.Empty<BookListItem>();
 
     public bool HasSearch => !string.IsNullOrWhiteSpace(Search);
 
+    public bool HasFilters => HasSearch || OnlyAvailable;
+
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Books = await _libraryService.SearchBooksAsync(Search, cancellationToken);
+        Books = await _libraryService.SearchBooksAsync(
+            Search,
+            OnlyAvailable,
+            cancellationToken);
     }
 }

@@ -16,4 +16,8 @@ public sealed record ReaderDetails(
     IReadOnlyList<ReaderLoanItem> ActiveLoans)
 {
     public string FullName => $"{FirstName} {LastName}".Trim();
+
+    public int OverdueLoanCount => ActiveLoans.Count(loan => loan.IsOverdue);
+
+    public bool HasOverdueLoans => OverdueLoanCount > 0;
 }

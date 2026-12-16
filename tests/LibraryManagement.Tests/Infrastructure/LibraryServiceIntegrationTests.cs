@@ -35,11 +35,7 @@ public sealed class LibraryServiceIntegrationTests : IDisposable
         _db = new LibraryDbContext(_options);
         _db.Database.EnsureCreated();
 
-        _service = new LibraryService(
-            new BookRepository(_db),
-            new ReaderRepository(_db),
-            new LoanRepository(_db),
-            new UnitOfWork(_db));
+        _service = CreateService(_db);
     }
 
     public void Dispose()
@@ -47,6 +43,13 @@ public sealed class LibraryServiceIntegrationTests : IDisposable
         _db.Dispose();
         _connection.Dispose();
     }
+
+    private static LibraryService CreateService(LibraryDbContext db) =>
+        new(
+            new BookRepository(db),
+            new ReaderRepository(db),
+            new LoanRepository(db),
+            new UnitOfWork(db));
 
     private static BookInput ValidBook(string? isbn = ValidIsbn) =>
         new("Под игото", "Иван Вазов", "Класика", isbn, 1894, null);
@@ -165,7 +168,8 @@ public sealed class LibraryServiceIntegrationTests : IDisposable
 
     [Fact]
     public async Task UpdateReader_DeactivatingReaderWithActiveLoan_IsRejected()
-    {        var book = await _service.CreateBookAsync(ValidBook());
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
         var copy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
         var reader = await _service.CreateReaderAsync(ValidReader());
 
@@ -323,5 +327,209 @@ public sealed class LibraryServiceIntegrationTests : IDisposable
         Assert.Equal(
             0,
             await verify.Loans.CountAsync(loan => loan.Status == LoanStatus.Active));
+    }
+
+    [Fact]
+    public async Task Borrow_WhenReaderHasOverdueLoan_IsRejectedUntilReturned()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var firstCopy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
+        var secondCopy = await _service.AddCopyAsync(book.Value, "ИНВ-002");
+        var reader = await _service.CreateReaderAsync(ValidReader());
+
+        var firstBorrow = await _service.BorrowAsync(reader.Value, firstCopy.Value);
+        Assert.True(firstBorrow.IsSuccess);
+
+        var firstLoan = await _db.Loans.SingleAsync(loan => loan.Id == firstBorrow.Value);
+        firstLoan.DueDateUtc = DateTime.UtcNow.Date.AddDays(-2);
+        await _db.SaveChangesAsync();
+
+        var blocked = await _service.BorrowAsync(reader.Value, secondCopy.Value);
+
+        Assert.False(blocked.IsSuccess);
+        Assert.Contains(blocked.Errors, error =>
+            error.Field == "ReaderId" &&
+            error.Message.Contains("просрочено"));
+
+        await using (var verify = NewContext())
+        {
+            Assert.Equal(1, await verify.Loans.CountAsync());
+            Assert.Equal(
+                BookCopyStatus.OnLoan,
+                (await verify.BookCopies.SingleAsync(copy => copy.Id == firstCopy.Value)).Status);
+            Assert.Equal(
+                BookCopyStatus.Available,
+                (await verify.BookCopies.SingleAsync(copy => copy.Id == secondCopy.Value)).Status);
+        }
+
+        var returnResult = await _service.ReturnAsync(firstBorrow.Value);
+        Assert.True(returnResult.IsSuccess);
+
+        var allowed = await _service.BorrowAsync(reader.Value, secondCopy.Value);
+        Assert.True(allowed.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Overdue_CalculatedFromCurrentDate_CountsAndBlocks()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var firstCopy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
+        var secondCopy = await _service.AddCopyAsync(book.Value, "ИНВ-002");
+        var thirdCopy = await _service.AddCopyAsync(book.Value, "ИНВ-003");
+        var reader = await _service.CreateReaderAsync(ValidReader());
+
+        var firstBorrow = await _service.BorrowAsync(reader.Value, firstCopy.Value);
+        Assert.True(firstBorrow.IsSuccess);
+
+        // В деня на срока заемането още не е просрочено.
+        var firstLoan = await _db.Loans.SingleAsync(loan => loan.Id == firstBorrow.Value);
+        firstLoan.DueDateUtc = DateTime.UtcNow.Date;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(0, (await _service.GetDashboardStatsAsync()).OverdueLoans);
+        Assert.Empty(await _service.GetActiveLoansAsync(onlyOverdue: true));
+
+        var secondBorrow = await _service.BorrowAsync(reader.Value, secondCopy.Value);
+        Assert.True(secondBorrow.IsSuccess);
+
+        // Един ден след срока вече е просрочено.
+        firstLoan.DueDateUtc = DateTime.UtcNow.Date.AddDays(-1);
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(1, (await _service.GetDashboardStatsAsync()).OverdueLoans);
+
+        var overdue = await _service.GetActiveLoansAsync(onlyOverdue: true);
+        var overdueLoan = Assert.Single(overdue);
+        Assert.Equal(firstBorrow.Value, overdueLoan.Id);
+        Assert.True(overdueLoan.IsOverdue);
+        Assert.Equal(1, overdueLoan.DaysOverdue);
+
+        var blocked = await _service.BorrowAsync(reader.Value, thirdCopy.Value);
+        Assert.False(blocked.IsSuccess);
+        Assert.Contains(blocked.Errors, error =>
+            error.Field == "ReaderId" &&
+            error.Message.Contains("просрочено"));
+
+        await using var verify = NewContext();
+        Assert.Equal(2, await verify.Loans.CountAsync());
+    }
+
+    [Fact]
+    public async Task Borrow_WhenUniqueIndexConflicts_ReturnsFriendlyError()
+    {
+        var book = await _service.CreateBookAsync(ValidBook());
+        var copy = await _service.AddCopyAsync(book.Value, "ИНВ-001");
+        var reader = await _service.CreateReaderAsync(ValidReader());
+
+        // Симулира състезание: в базата вече има активен запис за копието,
+        // но статусът на копието още не е обновен (както при паралелна заявка).
+        _db.Loans.Add(new Loan
+        {
+            BookCopyId = copy.Value,
+            ReaderId = reader.Value,
+            LoanDateUtc = DateTime.UtcNow.Date,
+            DueDateUtc = DateTime.UtcNow.Date.AddDays(LoanPolicy.LoanPeriodDays),
+            Status = LoanStatus.Active
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _service.BorrowAsync(reader.Value, copy.Value);
+
+        Assert.False(result.IsSuccess);
+        Assert.Contains(result.Errors, error =>
+            error.Field == "BookCopyId" &&
+            error.Message.Contains("току-що"));
+
+        await using var verify = NewContext();
+        Assert.Equal(1, await verify.Loans.CountAsync());
+    }
+
+    [Fact]
+    public async Task FileDatabase_PersistsDataAcrossApplicationRestart()
+    {
+        var databasePath = Path.Combine(
+            Path.GetTempPath(),
+            $"library-persistence-{Guid.NewGuid():N}.db");
+
+        var options = new DbContextOptionsBuilder<LibraryDbContext>()
+            .UseSqlite($"Data Source={databasePath}")
+            .Options;
+
+        int bookId;
+        int readerId;
+        int loanId;
+
+        try
+        {
+            await using (var db = new LibraryDbContext(options))
+            {
+                await db.Database.MigrateAsync();
+                var service = CreateService(db);
+
+                var book = await service.CreateBookAsync(ValidBook());
+                var copy = await service.AddCopyAsync(book.Value, "ИНВ-001");
+                var reader = await service.CreateReaderAsync(ValidReader());
+                var loan = await service.BorrowAsync(reader.Value, copy.Value);
+
+                Assert.True(book.IsSuccess);
+                Assert.True(copy.IsSuccess);
+                Assert.True(reader.IsSuccess);
+                Assert.True(loan.IsSuccess);
+
+                bookId = book.Value;
+                readerId = reader.Value;
+                loanId = loan.Value;
+            }
+
+            // Първи "рестарт" – нов контекст върху същия файл.
+            await using (var db = new LibraryDbContext(options))
+            {
+                var service = CreateService(db);
+                var found = Assert.Single(await service.SearchBooksAsync("вазов"));
+                Assert.Equal(bookId, found.Id);
+                Assert.Equal(0, found.AvailableCopies);
+
+                var activeLoan = Assert.Single(await service.GetActiveLoansAsync());
+                Assert.Equal(loanId, activeLoan.Id);
+                Assert.Equal("ИНВ-001", activeLoan.InventoryNumber);
+
+                var reader = await service.GetReaderAsync(readerId);
+                Assert.NotNull(reader);
+                Assert.Single(reader.ActiveLoans);
+            }
+
+            await using (var db = new LibraryDbContext(options))
+            {
+                var service = CreateService(db);
+                var result = await service.ReturnAsync(loanId);
+                Assert.True(result.IsSuccess);
+            }
+
+            // Втори "рестарт" – връщането също е запазено.
+            await using (var db = new LibraryDbContext(options))
+            {
+                var service = CreateService(db);
+                var available = Assert.Single(
+                    await service.SearchBooksAsync("Вазов", onlyAvailable: true));
+                Assert.Equal(bookId, available.Id);
+                Assert.Equal(1, available.TotalCopies);
+                Assert.Equal(1, available.AvailableCopies);
+
+                Assert.Empty(await service.GetActiveLoansAsync());
+
+                var reader = await service.GetReaderAsync(readerId);
+                Assert.NotNull(reader);
+                Assert.Empty(reader.ActiveLoans);
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+
+            if (File.Exists(databasePath))
+            {
+                File.Delete(databasePath);
+            }
+        }
     }
 }

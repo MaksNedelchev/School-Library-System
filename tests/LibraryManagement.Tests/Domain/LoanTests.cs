@@ -70,6 +70,48 @@ public class LoanTests
     }
 
     [Fact]
+    public void IsOverdue_AtEndOfDueDate_ReturnsFalse()
+    {
+        var loanDate = new DateTime(2026, 11, 1);
+        var loan = CreateLoan(loanDate);
+        var lastMomentOfDueDate = new DateTime(2026, 11, 15, 23, 59, 59);
+
+        Assert.False(loan.IsOverdue(lastMomentOfDueDate));
+        Assert.Equal(0, loan.DaysOverdue(lastMomentOfDueDate));
+    }
+
+    [Fact]
+    public void IsOverdue_OneDayAfterDueDate_ReturnsTrue()
+    {
+        var loanDate = new DateTime(2026, 11, 1);
+        var loan = CreateLoan(loanDate);
+        var dayAfterDueDate = new DateTime(2026, 11, 16, 0, 0, 1);
+
+        Assert.True(loan.IsOverdue(dayAfterDueDate));
+        Assert.Equal(1, loan.DaysOverdue(dayAfterDueDate));
+    }
+
+    [Fact]
+    public void DaysOverdue_CountsWholeCalendarDays()
+    {
+        var loanDate = new DateTime(2026, 11, 1);
+        var loan = CreateLoan(loanDate);
+
+        Assert.Equal(5, loan.DaysOverdue(new DateTime(2026, 11, 20, 18, 30, 0)));
+    }
+
+    [Fact]
+    public void IsOverdue_ReturnedLoan_IsNeverOverdue()
+    {
+        var loanDate = new DateTime(2026, 11, 1);
+        var loan = CreateLoan(loanDate);
+        loan.MarkReturned(loanDate.AddDays(20));
+
+        Assert.False(loan.IsOverdue(loanDate.AddDays(30)));
+        Assert.Equal(0, loan.DaysOverdue(loanDate.AddDays(30)));
+    }
+
+    [Fact]
     public void MarkReturned_SetsReturnDateAndStatus()
     {
         var loanDate = new DateTime(2026, 11, 1);

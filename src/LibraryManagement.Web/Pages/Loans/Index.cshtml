@@ -15,6 +15,41 @@
     </div>
 </section>
 
+<form method="get" class="search-bar" role="search">
+    <input class="form-control"
+           type="search"
+           name="search"
+           value="@Model.Search"
+           placeholder="Търсене по книга, инв. № или читател"
+           aria-label="Търсене в заеманията" />
+    <label class="form-check search-check">
+        <input class="form-check-input"
+               type="checkbox"
+               name="overdueOnly"
+               value="true"
+               checked="@Model.OverdueOnly" />
+        <span class="form-check-label">Само просрочени</span>
+    </label>
+    <button type="submit" class="btn btn-brand px-4">Филтрирай</button>
+    @if (Model.HasFilters)
+    {
+        <a asp-page="/Loans/Index" class="btn btn-outline-brand">Изчисти</a>
+    }
+</form>
+
+@if (Model.Loans.Count > 0)
+{
+    <p class="search-meta">
+        Показани заемания: <strong>@Model.Loans.Count</strong>
+        @if (Model.OverdueCount > 0)
+        {
+            <span class="badge-soft danger ms-1">
+                Просрочени: @Model.OverdueCount
+            </span>
+        }
+    </p>
+}
+
 @if (Model.Loans.Count == 0)
 {
     <div class="table-card">
@@ -22,9 +57,18 @@
             <div class="empty-icon">
                 <svg aria-hidden="true"><use href="#i-loans"></use></svg>
             </div>
-            <h3>Няма активни заемания</h3>
-            <p>Всички копия са в библиотеката. Регистрирайте заемане, когато читател вземе книга.</p>
-            <a class="btn btn-brand mt-3" asp-page="/Loans/Create">+ Ново заемане</a>
+            @if (Model.HasFilters)
+            {
+                <h3>Няма заемания по зададените критерии</h3>
+                <p>Променете търсенето или изчистете филтрите, за да видите всички активни заемания.</p>
+                <a class="btn btn-outline-brand mt-3" asp-page="/Loans/Index">Изчисти филтрите</a>
+            }
+            else
+            {
+                <h3>Няма активни заемания</h3>
+                <p>Всички копия са в библиотеката. Регистрирайте заемане, когато читател вземе книга.</p>
+                <a class="btn btn-brand mt-3" asp-page="/Loans/Create">+ Ново заемане</a>
+            }
         </div>
     </div>
 }
@@ -72,6 +116,8 @@ else
                                 <form method="post"
                                       asp-page-handler="Return"
                                       asp-route-loanId="@loan.Id"
+                                      asp-route-search="@Model.Search"
+                                      asp-route-overdueOnly="@(Model.OverdueOnly ? "true" : null)"
                                       class="d-inline">
                                     <button type="submit" class="btn btn-sm btn-outline-brand">
                                         Върни

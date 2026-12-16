@@ -12,4 +12,5 @@ public sealed record ReaderListItem(
     string? ClassName,
     ReaderType Type,
     int ActiveLoanCount,
+    int OverdueLoanCount,
     bool IsActive);

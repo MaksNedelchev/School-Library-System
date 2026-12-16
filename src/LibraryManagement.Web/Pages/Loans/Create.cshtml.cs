@@ -96,10 +96,17 @@ public class CreateModel : PageModel
         Copies = await _libraryService.GetAvailableCopiesAsync(cancellationToken);
 
         ReaderOptions = Readers
-            .Select(reader => new SelectListItem(
-                $"{reader.FullName} · № {reader.SchoolNumber} " +
-                $"({reader.ActiveLoanCount}/{MaxActiveLoans} заемания)",
-                reader.Id.ToString()))
+            .Select(reader =>
+            {
+                var overdue = reader.OverdueLoanCount > 0
+                    ? $" · {reader.OverdueLoanCount} просрочено"
+                    : string.Empty;
+
+                return new SelectListItem(
+                    $"{reader.FullName} · № {reader.SchoolNumber} " +
+                    $"({reader.ActiveLoanCount}/{MaxActiveLoans} заемания{overdue})",
+                    reader.Id.ToString());
+            })
             .ToList();
 
         CopyOptions = Copies

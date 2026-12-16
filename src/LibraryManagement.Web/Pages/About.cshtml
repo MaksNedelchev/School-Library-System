@@ -6,7 +6,7 @@
 
 <section class="page-head">
     <div>
-        <div class="eyebrow">Спринт 6</div>
+        <div class="eyebrow">Спринт 7</div>
         <h2>Архитектура на приложението</h2>
         <p>Как е организиран кодът и кой компонент за какво отговаря.</p>
     </div>
@@ -25,22 +25,22 @@
         <div class="layer-card">
             <span class="layer-step">02 · Application</span>
             <h4>Бизнес логика</h4>
-            <p>LibraryService координира заявките, валидацията и заемането – проверява наличност, лимит и активен читател.</p>
+            <p>LibraryService координира търсенето, заемането и връщането – проверява наличност, лимит, активен читател и просрочия.</p>
         </div>
         <div class="layer-card">
             <span class="layer-step">03 · Infrastructure</span>
             <h4>Данни</h4>
-            <p>EF Core, LibraryDbContext, конфигурациите на таблиците, repository реализациите и миграциите.</p>
+            <p>EF Core + SQLite, миграции и repository реализации. Базата е файл library.db, който се пази между стартиранията.</p>
         </div>
         <div class="layer-card">
             <span class="layer-step">04 · Web</span>
             <h4>Потребителски интерфейс</h4>
-            <p>Razor Pages: табло, каталог, читатели и заемания. Извиква само ILibraryService.</p>
+            <p>Razor Pages: табло, каталог с търсене, читатели и заемания с филтри. Извиква само ILibraryService.</p>
         </div>
         <div class="layer-card">
             <span class="layer-step">05 · Tests</span>
             <h4>Проверки</h4>
-            <p>xUnit тестове за домейна, валидацията, услугата и SQLite – успешно и отказано заемане, връщане и уникални индекси.</p>
+            <p>xUnit тестове за домейна, услугата и SQLite – търсене, граници на просрочие, блокиране на заемане, грешки и съхранение след рестарт.</p>
         </div>
     </div>
 </section>
@@ -65,18 +65,32 @@
     <ol class="mb-0">
         <li class="mb-2">Razor Page <code>Loans/Create</code> получава избраните читател и екземпляр.</li>
         <li class="mb-2">PageModel-ът извиква <code>ILibraryService.BorrowAsync(readerId, copyId)</code>.</li>
-        <li class="mb-2"><code>LibraryService</code> зарежда читателя и копието и проверява: активен читател, свободен лимит и налично копие.</li>
+        <li class="mb-2"><code>LibraryService</code> зарежда читателя и копието и проверява: активен читател, няма просрочие, свободен лимит и налично копие.</li>
         <li class="mb-2"><code>Loan.Create</code> изчислява крайния срок, а <code>BookCopy.MarkAsLoaned</code> маркира копието като заето.</li>
         <li class="mb-2">Записът минава през repository-тата и <code>IUnitOfWork.SaveChangesAsync</code>.</li>
         <li>При връщане <code>Loan.MarkReturned</code> и <code>BookCopy.MarkAsReturned</code> освобождават копието в една операция.</li>
     </ol>
 </section>
 
+<section class="panel mb-4">
+    <h3>Търсене, просрочия и съхранение</h3>
+    <p class="panel-subtitle">Как работи Спринт 7.</p>
+
+    <ul class="relation-list">
+        <li><code>SearchBooksAsync</code> търси по думи в заглавие, автор и категория (без значение от главни/малки букви) и може да филтрира само книги с налични копия.</li>
+        <li><code>Loan.IsOverdue(now)</code> сравнява датата на срока с текущата дата – в деня на срока заемането още не е просрочено.</li>
+        <li><code>Reader.HasOverdueLoans(now)</code> блокира ново заемане при просрочие с ясно съобщение до полето „Читател“.</li>
+        <li>SQLite файлът <code>library.db</code> се намира в папката на приложението и се зарежда при следващо стартиране; миграциите се прилагат автоматично.</li>
+        <li>При конфликт на уникален индекс (например едновременно заемане) услугата връща разбираема грешка вместо необработено изключение.</li>
+    </ul>
+</section>
+
 <div class="note-box">
-    <strong>Запис и заемане (Спринт 6):</strong> Razor Page → <code>LibraryService</code> → проверки и валидация →
+    <strong>Запис и грешки (Спринт 7):</strong> Razor Page → <code>LibraryService</code> → проверки и валидация →
     repository → <code>IUnitOfWork.SaveChangesAsync</code> → SQLite. Грешките се връщат като <code>ValidationError</code>
-    и се показват до съответното поле.<br />
+    и се показват до съответното поле, а конфликтите при запис – като <code>PersistenceConflictException</code>.<br />
     <strong>Пълна документация:</strong> диаграмите, таблицата с отговорности и решенията са описани в
     <code>docs/04_architecture.md</code>, заеманията – в <code>docs/06_loans_and_returns.md</code>,
+    търсенето, просрочията и съхранението – в <code>docs/07_search_overdue_persistence.md</code>,
     а backlog-ът – в <code>docs/backlog.md</code>.
 </div>

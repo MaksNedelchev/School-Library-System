@@ -45,6 +45,17 @@ public class Reader
         ActiveLoanCount < LoanPolicy.MaxActiveLoansPerReader;
 
     /// <summary>
+    /// Има ли читателят активно заемане с изтекъл срок към дадена дата.
+    /// Читател с просрочие не може да заема нова книга (BR-23).
+    /// </summary>
+    public bool HasOverdueLoans(DateTime asOfUtc) =>
+        Loans.Any(loan => loan.IsOverdue(asOfUtc));
+
+    /// <summary>Брой активни просрочени заемания към дадена дата.</summary>
+    public int CountOverdueLoans(DateTime asOfUtc) =>
+        Loans.Count(loan => loan.IsOverdue(asOfUtc));
+
+    /// <summary>
     /// Активира или деактивира читател. Читател с активни заемания
     /// не може да бъде деактивиран, докато не върне книгите си.
     /// </summary>

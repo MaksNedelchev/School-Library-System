@@ -27,6 +27,9 @@ internal sealed class FakeLibraryStore :
 
     public List<Loan> Loans { get; } = new();
 
+    /// <summary>Симулира конфликт при запис (например уникален индекс).</summary>
+    public bool ThrowConflictOnSave { get; set; }
+
     public Task<IReadOnlyList<Book>> GetCatalogAsync(
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Book>>(
@@ -202,8 +205,15 @@ internal sealed class FakeLibraryStore :
             loan.Status == LoanStatus.Active &&
             loan.DueDateUtc < asOfUtc.Date));
 
-    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(0);
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        if (ThrowConflictOnSave)
+        {
+            throw new PersistenceConflictException("Конфликт при запис.");
+        }
+
+        return Task.FromResult(0);
+    }
 
     private void Hydrate(Loan loan)
     {

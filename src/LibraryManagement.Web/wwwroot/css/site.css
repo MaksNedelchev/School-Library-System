@@ -417,6 +417,28 @@ a:hover {
   box-shadow: none;
 }
 
+.search-bar .search-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 8px;
+  color: #3f4d47;
+  font-size: 0.86rem;
+  white-space: nowrap;
+}
+
+.search-bar .search-check .form-check-input {
+  margin: 0;
+  cursor: pointer;
+}
+
+.search-meta {
+  margin: -8px 0 14px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
 .table-card {
   overflow: hidden;
   border: 1px solid var(--line);
@@ -624,6 +646,16 @@ a:hover {
 
 .note-box strong {
   color: #5a4614;
+}
+
+.note-box-danger {
+  border-color: #efc7bb;
+  background: #fdf1ed;
+  color: #7c2d12;
+}
+
+.note-box-danger strong {
+  color: #a33a1f;
 }
 
 /* ---------- Actions, details and forms ---------- */

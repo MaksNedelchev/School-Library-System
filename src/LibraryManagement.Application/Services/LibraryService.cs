@@ -54,6 +54,7 @@ public sealed class LibraryService : ILibraryService
 
     public async Task<IReadOnlyList<BookListItem>> SearchBooksAsync(
         string? searchTerm,
+        bool onlyAvailable = false,
         CancellationToken cancellationToken = default)
     {
         var books = await _books.GetCatalogAsync(cancellationToken);
@@ -62,14 +63,20 @@ public sealed class LibraryService : ILibraryService
 
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
-            var term = searchTerm.Trim();
+            // Всяка дума от заявката трябва да се среща в заглавието, автора или
+            // категорията. Търсенето е в паметта, за да работи коректно с кирилица;
+            // за MVP обем (100+ книги) това е достатъчно бързо (NFR-01).
+            var tokens = SplitSearchTerms(searchTerm);
 
-            // Търсенето е в паметта, за да работи коректно с кирилица.
-            // За MVP обем (100+ книги) това е достатъчно бързо (NFR-01).
-            filtered = books.Where(book =>
-                book.Title.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                book.Author.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                (book.Category?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false));
+            filtered = filtered.Where(book => tokens.All(token =>
+                book.Title.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+                book.Author.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+                (book.Category?.Contains(token, StringComparison.OrdinalIgnoreCase) ?? false)));
+        }
+
+        if (onlyAvailable)
+        {
+            filtered = filtered.Where(book => book.AvailableCopies > 0);
         }
 
         return filtered
@@ -291,6 +298,7 @@ public sealed class LibraryService : ILibraryService
         CancellationToken cancellationToken = default)
     {
         var readers = await _readers.GetAllWithActiveLoansAsync(cancellationToken);
+        var now = DateTime.UtcNow;
 
         return readers
             .Select(reader => new ReaderListItem(
@@ -300,6 +308,7 @@ public sealed class LibraryService : ILibraryService
                 reader.ClassName,
                 reader.Type,
                 reader.ActiveLoanCount,
+                reader.CountOverdueLoans(now),
                 reader.IsActive))
             .ToList();
     }
@@ -406,12 +415,32 @@ public sealed class LibraryService : ILibraryService
     }
 
     public async Task<IReadOnlyList<LoanListItem>> GetActiveLoansAsync(
+        string? searchTerm = null,
+        bool onlyOverdue = false,
         CancellationToken cancellationToken = default)
     {
         var loans = await _loans.GetActiveAsync(cancellationToken);
         var now = DateTime.UtcNow;
 
-        return loans
+        IEnumerable<Loan> filtered = loans;
+
+        if (!string.IsNullOrWhiteSpace(searchTerm))
+        {
+            var tokens = SplitSearchTerms(searchTerm);
+
+            filtered = filtered.Where(loan => tokens.All(token =>
+                loan.BookCopy.Book.Title.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+                loan.BookCopy.InventoryNumber.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+                loan.Reader.FullName.Contains(token, StringComparison.OrdinalIgnoreCase) ||
+                loan.Reader.SchoolNumber.Contains(token, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        if (onlyOverdue)
+        {
+            filtered = filtered.Where(loan => loan.IsOverdue(now));
+        }
+
+        return filtered
             .Select(loan => new LoanListItem(
                 loan.Id,
                 loan.BookCopyId,
@@ -462,6 +491,16 @@ public sealed class LibraryService : ILibraryService
                 "Неактивен читател не може да заема книги."));
         }
 
+        var now = DateTime.UtcNow;
+
+        if (reader.HasOverdueLoans(now))
+        {
+            return OperationResult<int>.Fail(new ValidationError(
+                "ReaderId",
+                "Читателят има просрочено заемане и не може да заеме нова книга. " +
+                "Върнете просрочената книга първо."));
+        }
+
         var copy = await _books.GetCopyByIdAsync(bookCopyId, cancellationToken);
 
         if (copy is null)
@@ -486,11 +525,22 @@ public sealed class LibraryService : ILibraryService
                 "Върнете книга, преди да заемете нова."));
         }
 
-        var loan = Loan.Create(readerId, bookCopyId, DateTime.UtcNow);
+        var loan = Loan.Create(readerId, bookCopyId, now);
 
         copy.MarkAsLoaned();
         _loans.Add(loan);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // Например ако друга заявка е заела същото копие между проверката и записа.
+            return OperationResult<int>.Fail(new ValidationError(
+                "BookCopyId",
+                "Екземплярът току-що беше зает от друг потребител. Изберете друг свободен екземпляр."));
+        }
 
         return OperationResult<int>.Ok(loan.Id);
     }
@@ -522,6 +572,12 @@ public sealed class LibraryService : ILibraryService
 
         return OperationResult.Ok();
     }
+
+    private static string[] SplitSearchTerms(string searchTerm) =>
+        searchTerm
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
     private static BookDetails MapBook(Book book) =>
         new(

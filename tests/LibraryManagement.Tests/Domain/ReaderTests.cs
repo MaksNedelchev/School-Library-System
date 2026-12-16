@@ -44,6 +44,85 @@ public class ReaderTests
     }
 
     [Fact]
+    public void HasOverdueLoans_WithActiveOverdueLoan_ReturnsTrue()
+    {
+        var today = new DateTime(2026, 12, 16);
+        var reader = new Reader();
+        reader.Loans.Add(new Loan
+        {
+            Status = LoanStatus.Active,
+            LoanDateUtc = today.AddDays(-20),
+            DueDateUtc = today.AddDays(-6)
+        });
+
+        Assert.True(reader.HasOverdueLoans(today));
+        Assert.Equal(1, reader.CountOverdueLoans(today));
+    }
+
+    [Fact]
+    public void HasOverdueLoans_WhenDueToday_ReturnsFalse()
+    {
+        var today = new DateTime(2026, 12, 16);
+        var reader = new Reader();
+        reader.Loans.Add(new Loan
+        {
+            Status = LoanStatus.Active,
+            LoanDateUtc = today.AddDays(-14),
+            DueDateUtc = today
+        });
+
+        Assert.False(reader.HasOverdueLoans(today));
+        Assert.Equal(0, reader.CountOverdueLoans(today));
+    }
+
+    [Fact]
+    public void HasOverdueLoans_IgnoresReturnedLoanWithPastDueDate()
+    {
+        var today = new DateTime(2026, 12, 16);
+        var reader = new Reader();
+        reader.Loans.Add(new Loan
+        {
+            Status = LoanStatus.Returned,
+            LoanDateUtc = today.AddDays(-30),
+            DueDateUtc = today.AddDays(-16),
+            ReturnedAtUtc = today.AddDays(-15)
+        });
+
+        Assert.False(reader.HasOverdueLoans(today));
+        Assert.Equal(0, reader.CountOverdueLoans(today));
+    }
+
+    [Fact]
+    public void CountOverdueLoans_ReturnsOnlyActiveOverdueLoans()
+    {
+        var today = new DateTime(2026, 12, 16);
+        var reader = new Reader();
+        reader.Loans.Add(ActiveLoan());
+        reader.Loans.Add(new Loan
+        {
+            Status = LoanStatus.Active,
+            LoanDateUtc = today.AddDays(-18),
+            DueDateUtc = today.AddDays(-4)
+        });
+        reader.Loans.Add(new Loan
+        {
+            Status = LoanStatus.Active,
+            LoanDateUtc = today.AddDays(-17),
+            DueDateUtc = today.AddDays(-3)
+        });
+        reader.Loans.Add(new Loan
+        {
+            Status = LoanStatus.Returned,
+            LoanDateUtc = today.AddDays(-30),
+            DueDateUtc = today.AddDays(-16),
+            ReturnedAtUtc = today.AddDays(-10)
+        });
+
+        Assert.True(reader.HasOverdueLoans(today));
+        Assert.Equal(2, reader.CountOverdueLoans(today));
+    }
+
+    [Fact]
     public void ActiveLoanCount_IgnoresReturnedLoans()
     {
         var reader = new Reader();

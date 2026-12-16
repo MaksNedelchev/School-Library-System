@@ -65,7 +65,15 @@ else
                                     <span class="badge-soft neutral">Учител</span>
                                 }
                             </td>
-                            <td>@reader.ActiveLoanCount / 3</td>
+                            <td>
+                                @reader.ActiveLoanCount / 3
+                                @if (reader.OverdueLoanCount > 0)
+                                {
+                                    <span class="badge-soft danger ms-1">
+                                        @reader.OverdueLoanCount просрочено
+                                    </span>
+                                }
+                            </td>
                             <td>
                                 @if (reader.IsActive)
                                 {

@@ -9,7 +9,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorPages();
 
 // Композиция на приложението: Web слоят свързва Application и Infrastructure.
-builder.Services.AddLibraryInfrastructure(builder.Configuration);
+builder.Services.AddLibraryInfrastructure(
+    builder.Configuration,
+    builder.Environment.ContentRootPath);
 builder.Services.AddScoped<ILibraryService, LibraryService>();
 
 var app = builder.Build();

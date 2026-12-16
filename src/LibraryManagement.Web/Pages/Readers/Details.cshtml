@@ -12,7 +12,7 @@
         <p>Училищен № @reader.SchoolNumber</p>
     </div>
     <div class="page-actions">
-        @if (reader.IsActive)
+        @if (reader.IsActive && !reader.HasOverdueLoans)
         {
             <a class="btn btn-brand" asp-page="/Loans/Create" asp-route-readerId="@reader.Id">Заеми книга</a>
         }
@@ -20,6 +20,15 @@
         <a class="btn btn-outline-brand" asp-page="/Readers/Index">Читатели</a>
     </div>
 </section>
+
+@if (reader.HasOverdueLoans)
+{
+    <div class="note-box note-box-danger mb-4">
+        <strong>Заемането е блокирано:</strong> читателят има @reader.OverdueLoanCount
+        просрочено @(reader.OverdueLoanCount == 1 ? "заемане" : "заемания").
+        Върнете просрочените книги, преди да бъде регистрирано ново заемане.
+    </div>
+}
 
 <section class="panel mb-4">
     <h3>Данни за читателя</h3>

@@ -20,14 +20,33 @@
            type="search"
            name="search"
            value="@Model.Search"
-           placeholder="Търсене по заглавие, автор или категория"
+           placeholder="Търсене по заглавие или автор"
            aria-label="Търсене в каталога" />
+    <label class="form-check search-check">
+        <input class="form-check-input"
+               type="checkbox"
+               name="onlyAvailable"
+               value="true"
+               checked="@Model.OnlyAvailable" />
+        <span class="form-check-label">Само с налични копия</span>
+    </label>
     <button type="submit" class="btn btn-brand px-4">Търси</button>
-    @if (Model.HasSearch)
+    @if (Model.HasFilters)
     {
         <a asp-page="/Books/Index" class="btn btn-outline-brand">Изчисти</a>
     }
 </form>
+
+@if (Model.HasFilters && Model.Books.Count > 0)
+{
+    <p class="search-meta">
+        Намерени заглавия: <strong>@Model.Books.Count</strong>
+        @if (Model.OnlyAvailable)
+        {
+            <span>· показани са само книги с налични копия</span>
+        }
+    </p>
+}
 
 @if (Model.Books.Count == 0)
 {
@@ -36,10 +55,18 @@
             <div class="empty-icon">
                 <svg aria-hidden="true"><use href="#i-book"></use></svg>
             </div>
-            @if (Model.HasSearch)
+            @if (Model.HasFilters)
             {
                 <h3>Няма намерени книги</h3>
-                <p>Не открихме заглавие, автор или категория, които да съвпадат с „@Model.Search“.</p>
+                @if (Model.OnlyAvailable)
+                {
+                    <p>Няма заглавия с налични копия, които да съвпадат с филтрите.</p>
+                }
+                else
+                {
+                    <p>Не открихме заглавие, автор или категория, които да съвпадат с „@Model.Search“.</p>
+                }
+                <a class="btn btn-outline-brand mt-3" asp-page="/Books/Index">Изчисти филтрите</a>
             }
             else
             {
@@ -81,7 +108,9 @@ else
                             <td>
                                 @if (book.AvailableCopies > 0)
                                 {
-                                    <span class="badge-soft success">@book.AvailableCopies налични</span>
+                                    <span class="badge-soft success">
+                                        @book.AvailableCopies от @book.TotalCopies налични
+                                    </span>
                                 }
                                 else
                                 {
