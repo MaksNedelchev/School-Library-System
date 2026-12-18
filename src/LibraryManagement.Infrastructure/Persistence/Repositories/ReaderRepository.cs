@@ -29,17 +29,23 @@ internal sealed class ReaderRepository : IReaderRepository
                     .ThenInclude(copy => copy.Book)
             .FirstOrDefaultAsync(reader => reader.Id == id, cancellationToken);
 
-    public Task<bool> SchoolNumberExistsAsync(
+    public async Task<bool> SchoolNumberExistsAsync(
         string schoolNumber,
         int? excludeReaderId = null,
         CancellationToken cancellationToken = default)
     {
-        var normalized = schoolNumber.Trim().ToUpperInvariant();
+        var normalized = schoolNumber.Trim();
 
-        return _db.Readers.AnyAsync(
-            reader => reader.SchoolNumber.ToUpper() == normalized &&
-                      (!excludeReaderId.HasValue || reader.Id != excludeReaderId.Value),
-            cancellationToken);
+        // Сравнението е в .NET, защото SQLite upper() обръща само ASCII букви
+        // и не открива дубликати на училищни номера с кирилица в различен регистър.
+        var candidates = await _db.Readers
+            .AsNoTracking()
+            .Select(reader => new { reader.Id, reader.SchoolNumber })
+            .ToListAsync(cancellationToken);
+
+        return candidates.Any(reader =>
+            (!excludeReaderId.HasValue || reader.Id != excludeReaderId.Value) &&
+            string.Equals(reader.SchoolNumber, normalized, StringComparison.OrdinalIgnoreCase));
     }
 
     public void Add(Reader reader) => _db.Readers.Add(reader);

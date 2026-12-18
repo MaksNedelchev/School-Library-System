@@ -43,31 +43,43 @@ internal sealed class BookRepository : IBookRepository
             .ThenBy(copy => copy.InventoryNumber)
             .ToListAsync(cancellationToken);
 
-    public Task<bool> IsbnExistsAsync(
+    public async Task<bool> IsbnExistsAsync(
         string isbn,
         int? excludeBookId = null,
         CancellationToken cancellationToken = default)
     {
-        var normalized = isbn.Trim().ToUpperInvariant();
+        var normalized = isbn.Trim();
 
-        return _db.Books.AnyAsync(
-            book => book.Isbn != null &&
-                    book.Isbn.ToUpper() == normalized &&
-                    (!excludeBookId.HasValue || book.Id != excludeBookId.Value),
-            cancellationToken);
+        // Сравнението се прави в паметта с .NET OrdinalIgnoreCase, защото
+        // SQLite upper()/NOCASE обръщат само ASCII букви. Така „ISBN“ дубликати
+        // с кирилица или друг Unicode регистър се откриват надеждно.
+        var candidates = await _db.Books
+            .AsNoTracking()
+            .Where(book => book.Isbn != null)
+            .Select(book => new { book.Id, book.Isbn })
+            .ToListAsync(cancellationToken);
+
+        return candidates.Any(book =>
+            (!excludeBookId.HasValue || book.Id != excludeBookId.Value) &&
+            string.Equals(book.Isbn, normalized, StringComparison.OrdinalIgnoreCase));
     }
 
-    public Task<bool> InventoryNumberExistsAsync(
+    public async Task<bool> InventoryNumberExistsAsync(
         string inventoryNumber,
         int? excludeCopyId = null,
         CancellationToken cancellationToken = default)
     {
-        var normalized = inventoryNumber.Trim().ToUpperInvariant();
+        var normalized = inventoryNumber.Trim();
 
-        return _db.BookCopies.AnyAsync(
-            copy => copy.InventoryNumber.ToUpper() == normalized &&
-                    (!excludeCopyId.HasValue || copy.Id != excludeCopyId.Value),
-            cancellationToken);
+        // Виж бележката при ISBN: сравнението е в .NET, за да работи с кирилица.
+        var candidates = await _db.BookCopies
+            .AsNoTracking()
+            .Select(copy => new { copy.Id, copy.InventoryNumber })
+            .ToListAsync(cancellationToken);
+
+        return candidates.Any(copy =>
+            (!excludeCopyId.HasValue || copy.Id != excludeCopyId.Value) &&
+            string.Equals(copy.InventoryNumber, normalized, StringComparison.OrdinalIgnoreCase));
     }
 
     public void Add(Book book) => _db.Books.Add(book);
