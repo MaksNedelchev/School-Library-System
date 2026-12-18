@@ -132,7 +132,17 @@ public sealed class LibraryService : ILibraryService
         };
 
         _books.Add(book);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // Друга заявка е записала същия ISBN между проверката и записа.
+            return OperationResult<int>.Fail(new ValidationError(
+                nameof(BookInput.Isbn),
+                $"Вече има книга с ISBN {value.Isbn}."));
+        }
 
         return OperationResult<int>.Ok(book.Id);
     }
@@ -175,7 +185,16 @@ public sealed class LibraryService : ILibraryService
         book.PublishedYear = value.PublishedYear;
         book.Description = value.Description;
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(BookInput.Isbn),
+                $"Вече има друга книга с ISBN {value.Isbn}."));
+        }
 
         return OperationResult.Ok();
     }
@@ -221,7 +240,17 @@ public sealed class LibraryService : ILibraryService
         };
 
         _books.AddCopy(copy);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // Друга заявка е заела/създала същия инвентарен номер между проверката и записа.
+            return OperationResult<int>.Fail(new ValidationError(
+                nameof(BookCopyInput.InventoryNumber),
+                $"Инвентарният номер „{value.InventoryNumber}“ вече се използва от друго копие."));
+        }
 
         return OperationResult<int>.Ok(copy.Id);
     }
@@ -289,7 +318,16 @@ public sealed class LibraryService : ILibraryService
             copy.ChangeStatus(value.Status);
         }
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(BookCopyInput.InventoryNumber),
+                $"Инвентарният номер „{value.InventoryNumber}“ вече се използва от друго копие."));
+        }
 
         return OperationResult.Ok();
     }
@@ -356,7 +394,17 @@ public sealed class LibraryService : ILibraryService
         };
 
         _readers.Add(reader);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // Друга заявка е регистрирала същия училищен номер между проверката и записа.
+            return OperationResult<int>.Fail(new ValidationError(
+                nameof(ReaderInput.SchoolNumber),
+                $"Училищен номер „{value.SchoolNumber}“ вече е регистриран."));
+        }
 
         return OperationResult<int>.Ok(reader.Id);
     }
@@ -409,7 +457,16 @@ public sealed class LibraryService : ILibraryService
         reader.Email = value.Email;
         reader.ChangeActiveStatus(value.IsActive);
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            return OperationResult.Fail(new ValidationError(
+                nameof(ReaderInput.SchoolNumber),
+                $"Училищен номер „{value.SchoolNumber}“ вече е регистриран от друг читател."));
+        }
 
         return OperationResult.Ok();
     }
@@ -568,7 +625,17 @@ public sealed class LibraryService : ILibraryService
         loan.MarkReturned(DateTime.UtcNow);
         loan.BookCopy.MarkAsReturned();
 
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // Например друга заявка вече е върнала същото заемане.
+            return OperationResult.Fail(new ValidationError(
+                string.Empty,
+                "Заемането вече е върнато или е променено от друг потребител."));
+        }
 
         return OperationResult.Ok();
     }
