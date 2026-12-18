@@ -39,3 +39,8 @@ app.MapRazorPages()
     .WithStaticAssets();
 
 app.Run();
+
+/// <summary>Публична точка за достъп на интеграционните Web тестове (WebApplicationFactory).</summary>
+public partial class Program
+{
+}
